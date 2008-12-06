@@ -1,0 +1,727 @@
+;;; quilt.el v0.45.4 - a minor mode for working with files in quilt
+;;; http://stakeuchi.sakura.ne.jp/dev/quilt-el
+;;;
+;;; Copyright 2005  Matt Mackall <mpm@selenic.com>
+;;;
+;;; Satoru Takeuchi<nqm08501@nifty.com> took over this package
+;;; from Matt Mackall.
+;;;
+;;; This software may be used and distributed according to the terms
+;;; of the GNU General Public License, incorporated herein by reference.
+;;;
+;;; Usage: add (load "~/quilt.el") to your .emacs file
+
+(defconst quilt-patches-directory "patches"
+  "The name of the directory in which quilt patches live.")
+
+(defvar quilt-patch-name nil
+  "The name of the quilt patch relevant to the current buffer.")
+(make-variable-buffer-local 'quilt-patch-name)
+
+(defvar quilt-header-mode-map (make-keymap))
+(define-key quilt-header-mode-map "\C-c\C-c" 'quilt-header-commit)
+
+(defvar quilt-mode-map
+  (let ((keymap (make-sparse-keymap)))
+    (define-key keymap "\C-c.+" 'quilt-next)
+    (define-key keymap "\C-c.-" 'quilt-previous)
+    (define-key keymap "\C-c.A" 'quilt-applied)
+    (define-key keymap "\C-c.a" 'quilt-add)
+    (define-key keymap "\C-c.D" 'quilt-delete)
+    (define-key keymap "\C-c.d" 'quilt-diff)
+    (define-key keymap "\C-c.E" 'quilt-edit-patch)
+    (define-key keymap "\C-c.e" 'quilt-ediff)
+    (define-key keymap "\C-c.F" 'quilt-files)
+    (define-key keymap "\C-c.f" 'quilt-find-file)
+    (define-key keymap "\C-c.g" 'quilt-goto)
+    (define-key keymap "\C-c.H" 'quilt-edit-header)
+    (define-key keymap "\C-c.h" 'quilt-header)
+    (define-key keymap "\C-c.i" 'quilt-import)
+    (define-key keymap "\C-c.m" 'quilt-patches)
+    (define-key keymap "\C-c.n" 'quilt-new)
+    (define-key keymap "\C-c.O" 'quilt-pop-all)
+    (define-key keymap "\C-c.o" 'quilt-pop)
+    (define-key keymap "\C-c.P" 'quilt-push-all)
+    (define-key keymap "\C-c.p" 'quilt-push)
+    (define-key keymap "\C-c.R" 'quilt-remove)
+    (define-key keymap "\C-c.r" 'quilt-refresh)
+    (define-key keymap "\C-c.S" 'quilt-edit-series)
+    (define-key keymap "\C-c.s" 'quilt-series)
+    (define-key keymap "\C-c.t" 'quilt-top)
+    (define-key keymap "\C-c.u" 'quilt-unapplied)
+    keymap)
+  "Keymap used in quilt-mode minor mode")
+
+(defvar quilt-edit-top-only t
+  "If non-`nil' then quilt-mode will mark any buffer visiting a file
+under quilt control as read-only unless the file is writable and
+associated with the current quilt patch.  Otherwise such files will be
+marked read-only if they're not writable or if they're not associated
+with any applied quilt patch.")
+
+(defvar quilt-root nil
+  "The path to the root of the quilt tree which contains the file
+visited by the current buffer, or `nil' if the file is not under quilt
+control.")
+(make-variable-buffer-local 'quilt-root)
+
+(defvar quilt-mode-hook nil
+  "Hook run at the end of function quilt-mode.")
+(defvar quilt-mode-on-hook nil
+  "Hook run after quilt-mode is enabled.")
+(defvar quilt-mode-off-hook nil
+  "Hook run after quilt-mode is disabled.")
+
+(defvar global-quilt-mode-hook nil
+  "Hook run at the end of function global-quilt-mode.")
+(defvar global-quilt-mode-on-hook nil
+  "Hook run after global-quilt-mode is enabled.")
+(defvar global-quilt-mode-off-hook nil
+  "Hook run after global-quilt-mode is disabled.")
+
+(defvar global-quilt-mode-buffers nil
+  "The set of buffers for which quilt-mode may need to be enabled in
+response to a major mode change.  The list is processed in the
+post-command-hook.  See global-quilt-mode-check-later.")
+
+(defun quilt-bottom-p ()
+  "Returns non-`nil' if no patches in the patch series associated with
+the current buffer have been applied."
+  (> (call-process "quilt" nil " *quilt-applied*" nil "applied") 0))
+
+(defun quilt-relative-path (quilt-root file-name)
+  "Returns FILE-NAME relative to QUILT-ROOT."
+  (let ((rlen (length quilt-root))
+        (flen (length file-name)))
+    ;; Sanity check.  This function should only be called with a
+    ;; FILE-NAME that begins with QUILT-ROOT, but it's a good idea to
+    ;; verify that assumption.
+    (when (or (> rlen flen)
+              (not (string-equal (substring file-name 0 rlen) quilt-root)))
+      (error "file-name %s is not in quilt-root %s"
+             file-name quilt-root))
+    (substring file-name rlen)))
+
+(defun quilt-canonicalize-linefeeds (&optional buffer)
+  "Make sure there is precisely one linefeed at the end of BUFFER."
+  (save-excursion
+    (if buffer (set-buffer buffer))
+    (goto-char (point-max))
+    (while (eq (char-before) ?\n)
+      (delete-backward-char))
+    (insert ?\n)))
+
+(defun quilt-save ()
+  "Save all quilt buffers to disk."
+  ;; XEmacs treats the second argument as a boolean indicating whether
+  ;; or not to ask about "certain non-file buffers".
+  (save-some-buffers nil (lambda () (and quilt-root t))))
+
+(defun quilt-find-root (file-name)
+  "Returns the root quilt subdirectory containing FILE-NAME, or `nil'
+if no such directory exists."
+  (when (and file-name (not (string-equal file-name "/")))
+    (let ((dir (file-name-directory file-name)))
+      (if (file-accessible-directory-p (concat dir ".pc")) dir
+        (quilt-find-root (directory-file-name dir))))))
+
+(defun quilt-buffer-root (&optional buffer)
+  "Returns the quilt-root corresponding to BUFFER buffer, reporting an
+error if there isn't one."
+  (save-excursion
+    (when buffer (set-buffer buffer)))
+  (when (null default-directory)
+    (error "Buffer has no default directory: %s" (current-buffer)))
+  (let ((root (or quilt-root (quilt-find-root default-directory))))
+    (when (null root)
+      (error "Buffer has no quilt root: %s" (current-buffer)))
+    root))
+
+(defun quilt-buffer-p (&optional buffer)
+  "Returns non-`nil' if BUFFER is managed by quilt.  A buffer is
+considered to be managed by quilt if it is visiting a file which lives
+in or under a quilt directory but isn't within the .pc or patches
+subdirectories.  Temporary files and reject files are also considered
+not to be under quilt management."
+  (save-excursion
+    (when buffer (set-buffer buffer))
+    (and buffer-file-name quilt-root
+         (not (string-match "\\(~$\\|\\.rej$\\)" buffer-file-name))
+         (not (string-match (concat "^" quilt-root quilt-patches-directory)
+                                    buffer-file-name))
+         (not (string-match (concat "^" quilt-root ".pc") buffer-file-name)))))
+
+(defun quilt-cmd-in-buffer (buffer-or-name &rest args)
+  "Executes a quilt command in the current buffer's default directory.
+ARGS is the list of command-line arguments to pass to quilt.  The
+output of the command is written to BUFFER-OR-NAME."
+  (let ((dir default-directory)
+        (res nil)
+        (pos nil))
+    (with-current-buffer (get-buffer-create buffer-or-name)
+      (and dir (cd dir))
+      (erase-buffer)
+      (setq res (apply 'call-process "quilt" nil t nil args))
+      ;; Make sure the buffer ends with exactly one linefeed.
+      (quilt-canonicalize-linefeeds)
+      ;; If the command produced no more than one line of output then
+      ;; display it in the minibuffer.
+      (goto-char (point-min))
+      (setq pos (search-forward "\n"))
+      (if (= pos (point-max))
+          (let ((window (get-buffer-window (current-buffer))))
+            (when window (delete-window window))
+            (if (= (point-min) (- pos 1))
+                (message "quilt: no output")
+              (message "quilt %s: %s" (car args) (buffer-substring (point-min) pos))))
+        (goto-char (point-min))
+        (display-buffer (current-buffer))
+        res))))
+
+(defun quilt-cmd (&rest args)
+  "Executes a quilt command at the top of the current buffer's quilt
+tree.  ARGS is a list of command-line arguments to pass to quilt.  The
+output of the command is written to a buffer named \"*quilt*\""
+  (apply 'quilt-cmd-in-buffer "*quilt*" args))
+
+(defun quilt-cmd-to-string (&rest args)
+  "Execute a quilt command at the top of the current buffer's quilt
+tree and, if it succeeds, return the output as a string.  If the
+operation fails then an error is reported."
+  (let ((dir default-directory))
+    (with-current-buffer (get-buffer-create " *quilt-output*")
+      (and dir (cd dir))
+      (erase-buffer)
+      (if (= (apply 'call-process "quilt" nil t nil args) 0)
+          (buffer-substring)
+        (error "quilt %s failed: %s" (car args) (buffer-substring))))))
+
+(defun quilt-cmd-to-list (&rest args)
+  "Execute a quilt command at the top of the current buffer's quilt
+tree and return the output as a list of strings."
+  (split-string (apply 'quilt-cmd-to-string args) "\n" t))
+
+(defun quilt-applied-list ()
+  "Returns the list of currently applied patches from the quilt patch
+series of the current buffer."
+  (and (not (quilt-bottom-p)) (quilt-cmd-to-list "applied")))
+
+(defun quilt-file-list ()
+  "Returns the list of files affected by the current patch."
+  (quilt-cmd-to-list "files"))
+
+(defun quilt-patch-list ()
+  "Returns the patch series of the quilt environment for the current buffer."
+  (quilt-cmd-to-list "series"))
+
+(defun quilt-top-patch ()
+  "Returns the name of the topmost patch on the current stack of
+applied patches."
+  (file-name-nondirectory
+   (substring (quilt-cmd-to-string "top")  0 -1)))
+
+(defun quilt-complete-list (prompt completion-list &optional initial-contents)
+  "Prompt for an item from a set of choices."
+  (completing-read prompt
+                   (mapcar (lambda (option)
+                             (cons option nil)) completion-list)
+                   nil t initial-contents))
+
+(defun quilt-editable-p (&optional buffer)
+  "Returns non-`nil' if BUFFER is visiting a file which should be
+editable.  To be editable, the file must be writable if it exists and
+part of the current quilt patch, or any applied quilt patch if
+quilt-edit-top-only is non-`nil'."
+  (and buffer-file-name
+       quilt-root
+       (or (not (file-exists-p buffer-file-name))
+           (file-writable-p buffer-file-name))
+       (not (quilt-bottom-p))
+       (let ((quilt-path (quilt-relative-path quilt-root buffer-file-name)))
+         (block 'search
+           (dolist (dir (if quilt-edit-top-only (list (quilt-top-patch)))
+                        (cddr (directory-files (concat quilt-root ".pc/"))))
+             (if (file-exists-p (concat quilt-root ".pc/" dir "/" quilt-path))
+                 (return-from 'search t)))
+           nil))))
+
+(defun quilt-update-read-only (&optional buffer)
+  "Set the read-only status of a buffer to reflect whether or not it's
+in the current quilt patch if it is under quilt control."
+  (save-excursion
+    (when buffer (set-buffer buffer))
+    (setq buffer-read-only
+          (or (and buffer-file-name (file-exists-p buffer-file-name)
+                   (not (file-writable-p buffer-file-name)))
+              (and quilt-root (not (quilt-editable-p)))))))
+
+(defun quilt-update-unaffected-files (qdir file-list)
+  "Update the read-only status and the mode line of each buffer
+associated with a file in FILE-LIST, each of which is assumed to have
+a path relative to QDIR."
+  (mapc
+   (lambda (name)
+     (let ((buffer (get-file-buffer (concat qdir name))))
+       (if (buffer-live-p buffer)
+           (progn
+             (message "Updating unaffected buffer %s" buffer)
+             (quilt-update-read-only buffer)))))
+   file-list))
+
+(defun quilt-revert-buffer (buffer &optional root)
+  "Revert a quilt buffer if the file it contains is owned by quilt and
+is not locally modified.  If ROOT is non-`nil' then the buffer is not
+reverted if its quilt root is not ROOT."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (when (and (or (not root) (string-equal root quilt-root))
+                 (quilt-buffer-p)
+                 (not (buffer-modified-p))
+                 (file-exists-p buffer-file-name))
+	;;(message "Reverting buffer %s" buffer)
+        (revert-buffer t t))
+      (quilt-update-read-only buffer))))
+
+(defun quilt-revert-files (root file-list)
+  "Revert any buffer visiting a file in FILE-LIST, each of which
+should be a file path relative to root."
+  (mapc
+   (lambda (name)
+     (let ((buffer (get-file-buffer (concat root name))))
+       (if buffer (quilt-revert-buffer buffer))))
+   file-list))
+
+(defun quilt-revert-buffers-for-root (root)
+  "Reverts all buffers visiting files which are managed by the quilt
+tree in ROOT."
+  (mapc
+   (lambda (buffer)
+     (quilt-revert-buffer buffer root))
+   (buffer-list)))
+
+(defun quilt-revert-all-buffers ()
+  "Revert all buffers under quilt control which aren't modified.  As a
+side-effect, this will update the read-only flag for each of those
+buffers."
+  (mapc 'quilt-revert-buffer (buffer-list)))
+
+(defun quilt-remove-dups (list-a list-b)
+  "Returns a copy of LIST-A, a list of strings, less any items that
+appear in LIST-B."
+  (let ((res nil))
+    (dolist (item list-a)
+      (or (find item list-b :test 'string-equal)
+          (setq res (cons item res))))
+    (reverse res)))
+
+(defun quilt-push (&optional arg)
+  "Push the next patch for the quilt directory for the default
+directory of the current buffer.  If ARG is non-`nil', push even if
+there are conflicts."
+  (interactive "P")
+  (let ((root (quilt-buffer-root))
+        (args (when arg '("-f"))))
+    ;; Save all buffers.
+    (quilt-save)
+    ;; Get the list of files which are part of the current patch.
+    (let ((old-files (and (not (quilt-bottom-p)) (quilt-file-list)))
+          (new-files nil))
+      ;; Push the patch.
+      (apply 'quilt-cmd "push" args)
+      ;nn; Determine which files are affected by the new patch.
+      (setq new-files (quilt-file-list))
+      ;; Revert the new files to update their contents.
+      (quilt-revert-files root new-files)
+      ;; And set the read-only status of those in the previous patch.
+      (quilt-update-unaffected-files
+       root (quilt-remove-dups old-files new-files)))))
+
+(defun quilt-pop (&optional arg)
+  "Pop the current patch for the quilt directory for the default
+directory of the current buffer.  If ARG is non-`nil', pop even if
+there the current patch needs refreshing."
+  (interactive "P")
+  (let ((root (quilt-buffer-root))
+        (args (when arg '("-f"))))
+    ;; Save all buffers.
+    (quilt-save)
+    ;; Get the list of files which are part of the current patch.
+    (let ((old-files (quilt-file-list))
+          (new-files nil))
+      (apply 'quilt-cmd "pop" args)
+      ;; Determine which files are affected by the new top patch.
+      (setq new-files (and (not (quilt-bottom-p)) (quilt-file-list)))
+      ;; Revert the files affected by the patch we just popped.
+      (quilt-revert-files root old-files)
+      ;; And set the read-only status of those in the new current patch.
+      (quilt-update-unaffected-files
+       root (quilt-remove-dups new-files old-files)))))
+
+(defun quilt-push-all ()
+  "Push all remaining patches."
+  (interactive)
+  (let ((root (quilt-buffer-root)))
+    (quilt-save)
+    (quilt-cmd "push" "-a")
+    ;; FIX ME: we should be able to determine precisely which buffers
+    ;; need to be reverted.
+    (quilt-revert-buffers-for-root root)))
+
+(defun quilt-pop-all ()
+  "Pop all applied patches."
+  (interactive)
+  (let ((root (quilt-buffer-root)))
+    (quilt-save)
+    (quilt-cmd "pop" "-a")
+    ;; FIX ME: we should be able to determine precisely which buffers
+    ;; need to be reverted.
+    (quilt-revert-buffers-for-root root)))
+
+(defun quilt-goto (patch-name)
+  "Push or pop until PATCH-NAME is the current quilt patch."
+  (interactive
+   (list (quilt-complete-list "Go to patch: " (quilt-patch-list) "")))
+  (when (not (string-equal patch-name ""))
+    (let ((root (quilt-buffer-root)))
+      (quilt-save)
+      (quilt-cmd
+       (if (member patch-name (quilt-applied-list)) "pop" "push")
+       patch-name)
+      ;; FIX ME: we should be able to determine precisely which
+      ;; buffers need to be reverted.
+      (quilt-revert-buffers-for-root root))))
+
+(defun quilt-previous ()
+  "Display the name of the previous patch in the series."
+  (interactive)
+  (quilt-cmd "previous"))
+
+(defun quilt-top ()
+  "Display the name of the current quilt patch."
+  (interactive)
+  (quilt-cmd "top"))
+
+(defun quilt-next ()
+  "Display the name of the next patch in the series."
+  (interactive)
+  (quilt-cmd "next"))
+
+(defun quilt-find-file (file-name)
+  "Find a file in the current quilt patch."
+  (interactive
+   (let ((file-list (quilt-file-list)))
+     (when (null file-list)
+       (let ((top (quilt-top-patch)))
+         (if top (error "Patch is empty: %s" top)
+           (error "No patches in series."))))
+     (list (quilt-complete-list "Find file: " file-list))))
+  (when (not (string-equal file-name ""))
+    (let ((root (quilt-buffer-root)))
+      (find-file (concat root file-name)))))
+
+(defun quilt-files ()
+  "Display files in topmost patch"
+  (interactive)
+  (quilt-cmd "files"))
+
+(defun quilt-import (file-name patch-name)
+  "Import external patch"
+  (interactive "fPatch file to import: \nsImported patch name: ")
+  (if (not patch-name)
+      (error "No patch name supplied"))
+  (quilt-cmd "import" "-p" patch-name
+             (if file-name file-name patch-name)))
+
+(defun quilt-diff (arg)
+  "Display the current quilt patch in diff format."
+  (interactive "P")
+  (quilt-save)
+  (if arg
+      (quilt-cmd-in-buffer "*quilt-diff*" "diff" "-z")
+    (quilt-cmd-in-buffer "*quilt-diff*" "diff")))
+
+(defvar quilt-ediff-tmp-buffer nil)
+
+(defun quilt-ediff (&optional arg)
+  "Use ediff to display the changes made to the current buffer by
+current quilt patch.  If ARG is non-`nil', display the changes since
+the patch was last refreshed (not yet implemented)."
+  (interactive "P")
+  (cond ((null buffer-file-name)
+         (error "Buffer not visiting a file: %s" (current-buffer)))
+        ((null quilt-root)
+         (error "File not under quilt control: %s" buffer-file-name))
+        ((quilt-bottom-p)
+         (error "No patches in series."))
+        (t
+         (let ((quilt-path (quilt-relative-path quilt-root buffer-file-name)))
+           (when (not (quilt-bottom-p))
+             (quilt-save)
+             (let* ((patch-name (quilt-top-patch))
+                    (file-name
+                     (concat quilt-root ".pc/" patch-name "/" quilt-path))
+                    (quilt-ediff-tmp-buffer
+                     (get-buffer-create (format " *Original %s*" quilt-path))))
+               (if arg
+                   (error "Not yet implemented.")
+                 (save-excursion
+                   (set-buffer-major-mode quilt-ediff-tmp-buffer)
+                   (set-buffer quilt-ediff-tmp-buffer)
+                   (setq buffer-read-only nil)
+                   (erase-buffer)
+                   (insert-file-contents file-name)
+                   (setq buffer-file-name file-name)
+                   (set-buffer-modified-p nil)
+                   (get major-mode 'mode-class)
+                   (hack-local-variables t)
+                   (set-auto-mode)
+                   (setq buffer-read-only t)
+                   (run-hooks 'find-file-hooks)
+                   (setq buffer-file-name nil))
+                 (ediff-buffers quilt-ediff-tmp-buffer (current-buffer)
+                                '(quilt-ediff-startup-hook)
+                                'quilt-revisions))))))))
+
+(defun quilt-ediff-startup-hook ()
+  (add-hook 'ediff-after-quit-hook-internal
+            `(lambda ()
+               (quilt-ediff-exit-hook ',quilt-ediff-tmp-buffer))
+            nil 'local))
+
+;; Kill the temporary buffer and its associated window.  This
+;; technique was taken from pcl-cvs, though it doesn't appear to have
+;; ediff's blessing.
+(defun quilt-ediff-exit-hook (tmp-buffer)
+  (when (and tmp-buffer (buffer-live-p tmp-buffer)
+             (not (buffer-modified-p tmp-buffer)))
+    (let ((window (get-buffer-window tmp-buffer t)))
+      (when window (delete-window window))
+      (kill-buffer tmp-buffer))))
+
+(defun quilt-new (patch-name)
+  "Create a new patch."
+  (interactive "sNew patch name: ")
+  (if (not (string-equal patch-name ""))
+      (let ((root (quilt-buffer-root)))
+        (quilt-save)
+        (quilt-cmd "new" patch-name)
+        (quilt-revert-buffers-for-root root))))
+
+(defun quilt-applied ()
+  "Display the list of patches currently applied in the current quilt area."
+  (interactive)
+  (quilt-cmd "applied"))
+
+(defun quilt-add (&optional buffer)
+  "Add the file being visited by BUFFER to the current patch."
+  (interactive "bBuffer to add: ")
+  (save-excursion
+    (when buffer (set-buffer buffer))
+    (cond ((null buffer-file-name)
+           (error "Buffer not visiting a file: %s" (current-buffer)))
+          ((null quilt-root)
+           (error "File not under quilt control: %s" buffer-file-name))
+          ((quilt-bottom-p)
+           (error "No patches applied."))
+          (t
+           (quilt-cmd "add" (file-name-nondirectory buffer-file-name))
+           (quilt-revert-buffer (current-buffer))))))
+
+(defun quilt-edit-patch ()
+  "Edit the current quilt patch."
+  (interactive)
+  (let* ((root (quilt-buffer-root))
+         (patch-file-name
+          (format "%s%s/%s" root quilt-patches-directory (quilt-top-patch))))
+    (quilt-save)
+    (if (not (file-exists-p patch-file-name))
+        (error "Patch does not yet exist: %s" patch-file-name)
+      (find-file patch-file-name)
+      (message "Current buffer: %S" (current-buffer))
+      (toggle-read-only))))
+
+(defun quilt-patches (&optional buffer)
+  "Display the list of patches which modify the file visited by BUFFER."
+  (interactive)
+  (save-excursion
+    (when buffer (set-buffer buffer))
+    (cond ((null buffer-file-name)
+           (error "Buffer not visiting a file: %s" (current-buffer)))
+          ((null quilt-root)
+           (error "File not under quilt control: %s" buffer-file-name))
+          (t (quilt-cmd "patches"
+                        (file-name-nondirectory buffer-file-name))))))
+
+(defun quilt-unapplied ()
+  "Display unapplied patch list"
+  (interactive)
+  (quilt-cmd "unapplied"))
+
+(defun quilt-refresh ()
+  "Refreshes the current quilt patch."
+  (interactive)
+  (quilt-save)
+  (quilt-cmd "refresh"))
+
+(defun quilt-remove (&optional buffer)
+  "Removes the file visited by BUFFER from the current patch."
+  (interactive "bBuffer to remove: ")
+  (save-excursion
+    (when buffer (set-buffer buffer))
+    (cond ((null buffer-file-name)
+           (error "Buffer not visiting a file: %s" (current-buffer)))
+          ((null quilt-root)
+           (error "File not under quilt control: %s" buffer-file-name))
+          ((quilt-bottom-p)
+           (error "No patches in series."))
+          (t
+           (let ((file-name (file-name-nondirectory buffer-file-name)))
+             (when (y-or-n-p (format "Really remove %s? " (current-buffer)))
+               (quilt-cmd "remove" file-name)
+               (quilt-revert-buffer (current-buffer))))))))
+
+(defun quilt-edit-series ()
+  "Edit the patch series file."
+  (interactive)
+  (let ((root (quilt-buffer-root)))
+    (let ((series-path (format "%s%s/series" root quilt-patches-directory)))
+      (if (not (file-exists-p series-path))
+          (error "Patch series file not found: %s" series-path)
+        (find-file series-path)))))
+
+(defun quilt-header (patch-name)
+  "Display the header of a quilt patch."
+  (interactive
+   (list (quilt-complete-list "Header of patch: " (quilt-patch-list)
+                              (quilt-top-patch))))
+  (when (not (string-equal patch-name ""))
+    (quilt-cmd-in-buffer (format "*show-quilt-header: %s*" patch-name)
+                         "header" patch-name)))
+
+(defun quilt-delete (patch-name)
+  "Delete a patch from the series file."
+  (interactive
+   (list (quilt-complete-list "Delete patch: " (quilt-patch-list)
+                              (quilt-top-patch))))
+  (when (and (not (string-equal patch-name ""))
+             (y-or-n-p (format "Really delete %s?" patch-name)))
+    (let ((root (quilt-buffer-root)))
+      (quilt-save)
+      (quilt-cmd "delete" patch-name)
+      (quilt-revert-buffers-for-root root))))
+
+(defun quilt-header-commit ()
+  "Commit a change to the patch header."
+  (interactive)
+  (when (not quilt-patch-name)
+    (error "Buffer is not editing a quilt patch header."))
+  (quilt-canonicalize-linefeeds)
+  (shell-command-on-region
+   (point-min) (point-max)
+   (format "env EDITOR=cat quilt header -r %s" quilt-patch-name))
+  (bury-buffer))
+
+;; FIXME: merge this with quilt-header?
+(defun quilt-edit-header (patch-name)
+  "Edit the header of a quilt patch."
+  (interactive
+   (list (quilt-complete-list "Edit header: " (quilt-patch-list)
+                              (quilt-top-patch))))
+  (when (not (string-equal patch-name ""))
+    (let ((buffer (get-buffer-create
+                   (format "*edit-quilt-header: %s*" patch-name))))
+      (switch-to-buffer-other-window buffer)
+      (erase-buffer)
+      (kill-all-local-variables)
+      (use-local-map quilt-header-mode-map)
+      (setq major-mode 'quilt-header-mode)
+      (setq quilt-patch-name patch-name)
+      (call-process "quilt" nil buffer nil "header" patch-name)
+      (goto-char (point-min)))))
+
+(defun quilt-series (arg)
+  "Display the quilt patch series.  If prefix arg is provided then
+increase verbosity."
+  (interactive "P")
+  (let ((args (when arg '("-v"))))
+    (apply 'quilt-cmd "series" args)))
+
+(define-minor-mode quilt-mode
+  "Quilt-mode is a minor mode for working with files under the control
+of the quilt patch management system.  It helps you to remember to add
+files to quilt before you modify them by making buffers associated
+with quilt-controlled files read-only unless they are part of quilt's
+current patch.  It also provides functions for manipulating the quilt
+patch stack and ensuring that the relevant buffers are reloaded when
+they are changed by quilt."
+  nil " Quilt" quilt-mode-map
+  (if (and quilt-mode buffer-file-name)
+      (setq quilt-root (quilt-find-root buffer-file-name))
+    (setq quilt-root nil))
+  (quilt-update-read-only))
+
+(defun turn-on-quilt-mode ()
+  "Unconditionally turn on quilt mode."
+  (interactive)
+  (quilt-mode 1))
+
+(defun turn-off-quilt-mode ()
+  "Unconditionally turn off quilt mode."
+  (interactive)
+  (quilt-mode -1))
+
+(defvar quilt-mode-major-mode nil
+  "The major mode of the current buffer when quilt-mode last
+checked.")
+(make-variable-buffer-local 'quilt-mode-major-mode)
+
+(define-minor-mode global-quilt-mode
+  "Enable or disable quilt mode in every buffer.  With prefix ARG,
+turn global quilt mode on if and only if ARG is positive.  See
+`quilt-mode' for more information on quilt-mode."
+  :global t
+  (if global-quilt-mode
+      (progn
+        (add-hook 'after-change-major-mode-hook 'global-quilt-mode-enable-in-buffers)
+        (add-hook 'find-file-hook 'global-quilt-mode-check-buffers)
+        (add-hook 'after-revert-hook 'global-quilt-mode-check-buffers)
+        (add-hook 'change-major-mode-hook 'global-quilt-mode-check-later))
+    (remove-hook 'after-change-major-mode-hook 'global-quilt-mode-enable-in-buffers)
+    (remove-hook 'find-file-hook 'global-quilt-mode-check-buffers)
+    (remove-hook 'after-revert-hook 'global-quilt-mode-check-later)
+    (remove-hook 'change-major-mode-hook 'global-quilt-mode-enable-in-buffers))
+
+  ;; Enable/disable quilt-mode in each buffer.
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (if global-quilt-mode
+          (turn-on-quilt-mode)
+        (when quilt-mode (quilt-mode -1))))))
+
+;; The function that calls turn-on-quilt-mode in each buffer.
+(defun global-quilt-mode-enable-in-buffers ()
+  "Turn on quilt-mode in each (live) buffer if it isn't already on or
+if the major mode has changed since global-quilt-mode last checked."
+  (dolist (buffer global-quilt-mode-buffers)
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (if quilt-mode
+            (unless (eq quilt-mode-major-mode major-mode)
+              (quilt-mode -1)))
+        (turn-on-quilt-mode)
+        (setq quilt-mode-major-mode major-mode)))))
+
+(defun global-quilt-mode-check-buffers ()
+  "Enable quilt-mode in each buffer in global-quilt-mode-buffers.
+This function is invoked by the post-command-hook and the
+find-file-hook; see also global-quilt-mode-check-later."
+  (global-quilt-mode-enable-in-buffers)
+  (setq global-quilt-mode-buffers nil)
+  (remove-hook 'post-command-hook 'global-quilt-mode-check-buffers))
+
+(defun global-quilt-mode-check-later (&optional buffer)
+  "Arrange to put the current buffer into quilt-mode once the current
+command finishes processing.  This function is usually invoked by the
+change-major-mode- and after-change-major-mode-hooks."
+  (add-to-list 'global-quilt-mode-buffers (or buffer (current-buffer)))
+  (add-hook 'post-command-hook 'global-quilt-mode-check-buffers))

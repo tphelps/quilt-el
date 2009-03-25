@@ -108,7 +108,7 @@ the current buffer have been applied."
     (if buffer (set-buffer buffer))
     (goto-char (point-max))
     (while (eq (char-before) ?\n)
-      (delete-backward-char))
+      (delete-backward-char 1))
     (insert ?\n)))
 
 (defun quilt-save ()

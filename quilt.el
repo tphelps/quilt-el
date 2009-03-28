@@ -193,8 +193,9 @@ operation fails then an error is reported."
       (and dir (cd dir))
       (erase-buffer)
       (if (= (apply 'call-process "quilt" nil t nil args) 0)
-          (buffer-substring)
-        (error "quilt %s failed: %s" (car args) (buffer-substring))))))
+          (buffer-substring (point-min) (point-max))
+        (error "quilt %s failed: %s" (car args)
+	       (buffer-substring (point-min) (point-max)))))))
 
 (defun quilt-cmd-to-list (&rest args)
   "Execute a quilt command at the top of the current buffer's quilt

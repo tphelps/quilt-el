@@ -208,9 +208,11 @@ tree and return the output as a list of strings."
 series of the current buffer."
   (and (not (quilt-bottom-p)) (quilt-cmd-to-list "applied")))
 
-(defun quilt-file-list ()
+(defun quilt-file-list (&rest arg)
   "Returns the list of files affected by the current patch."
-  (quilt-cmd-to-list "files"))
+  (if arg
+      (quilt-cmd-to-list "files" "-a")
+    (quilt-cmd-to-list "files")))
 
 (defun quilt-patch-list ()
   "Returns the patch series of the quilt environment for the current buffer."
@@ -374,10 +376,9 @@ there the current patch needs refreshing."
   (interactive)
   (let ((root (quilt-buffer-root)))
     (quilt-save)
-    (quilt-cmd "pop" "-a")
-    ;; FIX ME: we should be able to determine precisely which buffers
-    ;; need to be reverted.
-    (quilt-revert-buffers-for-root root)))
+    (let ((old-files (quilt-file-list t)))
+      (quilt-cmd "pop" "-a")
+      (quilt-revert-files root old-files))))
 
 (defun quilt-goto (patch-name)
   "Push or pop until PATCH-NAME is the current quilt patch."

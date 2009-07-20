@@ -507,8 +507,12 @@ the patch was last refreshed (not yet implemented)."
   (if (not (string-equal patch-name ""))
       (let ((root (quilt-buffer-root)))
         (quilt-save)
-        (quilt-cmd "new" patch-name)
-        (quilt-revert-buffers-for-root root))))
+	;; Get the list of files which are part of the current patch.
+	(let ((old-files (and (not (quilt-bottom-p)) (quilt-file-list))))
+	  ;; Get quilt to make a new patch for us.
+	  (quilt-cmd "new" patch-name)
+	  ;; Update the read-only status of the old files.
+	  (quilt-update-unaffected-files root old-files)))))
 
 (defun quilt-applied ()
   "Display the list of patches currently applied in the current quilt area."
@@ -610,8 +614,12 @@ the patch was last refreshed (not yet implemented)."
              (y-or-n-p (format "Really delete %s?" patch-name)))
     (let ((root (quilt-buffer-root)))
       (quilt-save)
-      (quilt-cmd "delete" patch-name)
-      (quilt-revert-buffers-for-root root))))
+      ;; Get the list of files which are part of the current patch.
+      (let ((old-files (quilt-file-list)))
+	;; Delete the patch.
+	(quilt-cmd "delete" patch-name)
+	;; Revert the affected buffers.
+	(quilt-revert-files root old-files)))))
 
 (defun quilt-header-commit ()
   "Commit a change to the patch header."

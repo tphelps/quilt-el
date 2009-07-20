@@ -332,7 +332,7 @@ there are conflicts."
           (new-files nil))
       ;; Push the patch.
       (apply 'quilt-cmd "push" args)
-      ;nn; Determine which files are affected by the new patch.
+      ;; Determine which files are affected by the new patch.
       (setq new-files (quilt-file-list))
       ;; Revert the new files to update their contents.
       (quilt-revert-files root new-files)

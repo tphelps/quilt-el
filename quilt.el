@@ -309,14 +309,27 @@ side-effect, this will update the read-only flag for each of those
 buffers."
   (mapc 'quilt-revert-buffer (buffer-list)))
 
+(defun quilt-remove-sorted-dups (sorted-list sorted-list-to-remove)
+  "Returns a copy of SORTED-LIST, a sorted list of strings,
+less any items that appear in SORTED-LIST-TO-REMOVE, also a sorted list
+of strings.  Both lists should be sorted using STRING-LESSP."
+  (let ((reversed-result nil))
+    (while (not (null sorted-list))
+      (let ((item (car sorted-list)))
+	(setq sorted-list (cdr sorted-list))
+	(while (and (not (null sorted-list-to-remove))
+		    (string-lessp (car sorted-list-to-remove) item))
+	  (setq sorted-list-to-remove (cdr sorted-list-to-remove)))
+	(when (and (not (null sorted-list-to-remove))
+		   (string-lessp item (car sorted-list-to-remove)))
+	  (setq reversed-result (cons item reversed-result)))))
+    (reverse reversed-result)))
+
 (defun quilt-remove-dups (list-a list-b)
   "Returns a copy of LIST-A, a list of strings, less any items that
 appear in LIST-B."
-  (let ((res nil))
-    (dolist (item list-a)
-      (or (find item list-b :test 'string-equal)
-          (setq res (cons item res))))
-    (reverse res)))
+  (quilt-remove-sorted-dups (sort list-a 'string-lessp)
+			    (sort list-b 'string-lessp)))
 
 (defun quilt-push (&optional arg)
   "Push the next patch for the quilt directory for the default

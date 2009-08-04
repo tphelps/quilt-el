@@ -254,10 +254,11 @@ quilt-edit-top-only is non-`nil'."
 in the current quilt patch if it is under quilt control."
   (save-excursion
     (when buffer (set-buffer buffer))
-    (setq buffer-read-only
-          (or (and buffer-file-name (file-exists-p buffer-file-name)
-                   (not (file-writable-p buffer-file-name)))
-              (and quilt-root (not (quilt-editable-p)))))))
+    (when quilt-root
+      (setq buffer-read-only
+	    (or (and buffer-file-name (file-exists-p buffer-file-name)
+		     (not (file-writable-p buffer-file-name)))
+		(and (not (quilt-editable-p))))))))
 
 (defun quilt-update-unaffected-files (qdir file-list)
   "Update the read-only status and the mode line of each buffer

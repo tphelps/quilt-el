@@ -707,11 +707,13 @@ turn global quilt mode on if and only if ARG is positive.  See
   :global t
   (if global-quilt-mode
       (progn
-        (add-hook 'after-change-major-mode-hook 'global-quilt-mode-enable-in-buffers)
+        (add-hook 'after-change-major-mode-hook
+		  'global-quilt-mode-enable-in-buffers)
         (add-hook 'find-file-hook 'global-quilt-mode-check-buffers)
         (add-hook 'after-revert-hook 'global-quilt-mode-check-buffers)
         (add-hook 'change-major-mode-hook 'global-quilt-mode-check-later))
-    (remove-hook 'after-change-major-mode-hook 'global-quilt-mode-enable-in-buffers)
+    (remove-hook 'after-change-major-mode-hook
+		 'global-quilt-mode-enable-in-buffers)
     (remove-hook 'find-file-hook 'global-quilt-mode-check-buffers)
     (remove-hook 'after-revert-hook 'global-quilt-mode-check-later)
     (remove-hook 'change-major-mode-hook 'global-quilt-mode-enable-in-buffers))

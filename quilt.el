@@ -122,9 +122,10 @@ the current buffer have been applied."
 if no such directory exists."
   (when file-name
     (let ((dir (file-name-directory file-name)))
-      (when (not (string-equal file-name dir))
-	(if (file-accessible-directory-p (concat dir ".pc")) dir
-	  (quilt-find-root (directory-file-name dir)))))))
+      (if (file-accessible-directory-p (concat dir ".pc")) dir
+	(let ((new-file-name (directory-file-name dir)))
+	  (when (not (string-equal file-name new-file-name))
+	    (quilt-find-root new-file-name)))))))
 
 (defun quilt-buffer-root (&optional buffer)
   "Returns the quilt-root corresponding to BUFFER buffer, reporting an

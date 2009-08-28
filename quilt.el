@@ -120,10 +120,11 @@ the current buffer have been applied."
 (defun quilt-find-root (file-name)
   "Returns the root quilt subdirectory containing FILE-NAME, or `nil'
 if no such directory exists."
-  (when (and file-name (not (string-equal file-name "/")))
+  (when file-name
     (let ((dir (file-name-directory file-name)))
-      (if (file-accessible-directory-p (concat dir ".pc")) dir
-        (quilt-find-root (directory-file-name dir))))))
+      (when (not (string-equal file-name dir))
+	(if (file-accessible-directory-p (concat dir ".pc")) dir
+	  (quilt-find-root (directory-file-name dir)))))))
 
 (defun quilt-buffer-root (&optional buffer)
   "Returns the quilt-root corresponding to BUFFER buffer, reporting an

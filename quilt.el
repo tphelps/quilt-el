@@ -62,12 +62,6 @@ with any applied quilt patch.")
 (defvar quilt-dir-cache (make-hash-table :test 'equal)
   "A mapping from directory names to the corresponding quilt root.")
 
-(defvar quilt-root nil
-  "The path to the root of the quilt tree which contains the file
-visited by the current buffer, or `nil' if the file is not under quilt
-control.")
-(make-variable-buffer-local 'quilt-root)
-
 (defvar quilt-mode-hook nil
   "Hook run at the end of function quilt-mode.")
 (defvar quilt-mode-on-hook nil
@@ -118,7 +112,7 @@ the current buffer have been applied."
   "Save all quilt buffers to disk."
   ;; XEmacs treats the second argument as a boolean indicating whether
   ;; or not to ask about "certain non-file buffers".
-  (save-some-buffers nil (lambda () (and quilt-root t))))
+  (save-some-buffers nil (lambda () (quilt-find-root buffer-file-name))))
 
 (defun quilt-find-root (file-name)
   "Returns the root quilt subdirectory containing FILE-NAME, or `nil'
@@ -136,13 +130,13 @@ if no such directory exists."
 	  quilt-dir)))))
 
 (defun quilt-buffer-root (&optional buffer)
-  "Returns the quilt-root corresponding to BUFFER buffer, reporting an
+  "Returns the quilt root corresponding to BUFFER buffer, reporting an
 error if there isn't one."
   (save-excursion
     (when buffer (set-buffer buffer)))
   (when (null default-directory)
     (error "Buffer has no default directory: %s" (current-buffer)))
-  (let ((root (or quilt-root (quilt-find-root default-directory))))
+  (let ((root (quilt-find-root default-directory)))
     (when (null root)
       (error "Buffer has no quilt root: %s" (current-buffer)))
     root))
@@ -155,11 +149,13 @@ subdirectories.  Temporary files and reject files are also considered
 not to be under quilt management."
   (save-excursion
     (when buffer (set-buffer buffer))
-    (and buffer-file-name quilt-root
-         (not (string-match "\\(~$\\|\\.rej$\\)" buffer-file-name))
-         (not (string-match (concat "^" quilt-root quilt-patches-directory)
-                                    buffer-file-name))
-         (not (string-match (concat "^" quilt-root ".pc") buffer-file-name)))))
+    (let (quilt-root (quilt-find-root buffer-file-name))
+      (and quilt-root
+	   (not (string-match "\\(~$\\|\\.rej$\\)" buffer-file-name))
+	   (not (string-match (concat "^" quilt-root quilt-patches-directory)
+			      buffer-file-name))
+	   (not (string-match (concat "^" quilt-root ".pc")
+			      buffer-file-name))))))
 
 (defun quilt-cmd-in-buffer (buffer-or-name &rest args)
   "Executes a quilt command in the current buffer's default directory.
@@ -246,25 +242,25 @@ applied patches."
 editable.  To be editable, the file must be writable if it exists and
 part of the current quilt patch, or any applied quilt patch if
 quilt-edit-top-only is non-`nil'."
-  (and buffer-file-name
-       quilt-root
-       (or (not (file-exists-p buffer-file-name))
-           (file-writable-p buffer-file-name))
-       (not (quilt-bottom-p))
-       (let ((quilt-path (quilt-relative-path quilt-root buffer-file-name)))
-         (block 'search
-           (dolist (dir (if quilt-edit-top-only (list (quilt-top-patch)))
-                        (cddr (directory-files (concat quilt-root ".pc/"))))
-             (if (file-exists-p (concat quilt-root ".pc/" dir "/" quilt-path))
-                 (return-from 'search t)))
-           nil))))
+  (let ((quilt-root (quilt-find-root buffer-file-name)))
+    (and quilt-root
+	 (or (not (file-exists-p buffer-file-name))
+	     (file-writable-p buffer-file-name))
+	 (not (quilt-bottom-p))
+	 (let ((quilt-path (quilt-relative-path quilt-root buffer-file-name)))
+	   (block 'search
+	     (dolist (dir (if quilt-edit-top-only (list (quilt-top-patch)))
+			  (cddr (directory-files (concat quilt-root ".pc/"))))
+	       (if (file-exists-p (concat quilt-root ".pc/" dir "/" quilt-path))
+		   (return-from 'search t)))
+	     nil)))))
 
 (defun quilt-update-read-only (&optional buffer)
   "Set the read-only status of a buffer to reflect whether or not it's
 in the current quilt patch if it is under quilt control."
   (save-excursion
     (when buffer (set-buffer buffer))
-    (when quilt-root
+    (when (quilt-find-root buffer-file-name)
       (setq buffer-read-only
 	    (or (and buffer-file-name (file-exists-p buffer-file-name)
 		     (not (file-writable-p buffer-file-name)))
@@ -289,7 +285,8 @@ is not locally modified.  If ROOT is non-`nil' then the buffer is not
 reverted if its quilt root is not ROOT."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
-      (when (and (or (not root) (string-equal root quilt-root))
+      (when (and (or (not root)
+		     (string-equal root (quilt-find-root buffer-file-name)))
                  (quilt-buffer-p)
                  (not (buffer-modified-p))
                  (file-exists-p buffer-file-name))
@@ -474,40 +471,42 @@ there the current patch needs refreshing."
 current quilt patch.  If ARG is non-`nil', display the changes since
 the patch was last refreshed (not yet implemented)."
   (interactive "P")
-  (cond ((null buffer-file-name)
-         (error "Buffer not visiting a file: %s" (current-buffer)))
-        ((null quilt-root)
-         (error "File not under quilt control: %s" buffer-file-name))
-        ((quilt-bottom-p)
-         (error "No patches in series."))
-        (t
-         (let ((quilt-path (quilt-relative-path quilt-root buffer-file-name)))
-           (when (not (quilt-bottom-p))
-             (quilt-save)
-             (let* ((patch-name (quilt-top-patch))
-                    (file-name
-                     (concat quilt-root ".pc/" patch-name "/" quilt-path))
-                    (quilt-ediff-tmp-buffer
-                     (get-buffer-create (format " *Original %s*" quilt-path))))
-               (if arg
-                   (error "Not yet implemented.")
-                 (save-excursion
-                   (set-buffer-major-mode quilt-ediff-tmp-buffer)
-                   (set-buffer quilt-ediff-tmp-buffer)
-                   (setq buffer-read-only nil)
-                   (erase-buffer)
-                   (insert-file-contents file-name)
-                   (setq buffer-file-name file-name)
-                   (set-buffer-modified-p nil)
-                   (get major-mode 'mode-class)
-                   (hack-local-variables t)
-                   (set-auto-mode)
-                   (setq buffer-read-only t)
-                   (run-hooks 'find-file-hooks)
-                   (setq buffer-file-name nil))
-                 (ediff-buffers quilt-ediff-tmp-buffer (current-buffer)
-                                '(quilt-ediff-startup-hook)
-                                'quilt-revisions))))))))
+  (let ((quilt-root (quilt-find-root buffer-file-name)))
+    (cond ((null buffer-file-name)
+	   (error "Buffer not visiting a file: %s" (current-buffer)))
+	  ((null quilt-root)
+	   (error "File not under quilt control: %s" buffer-file-name))
+	  ((quilt-bottom-p)
+	   (error "No patches in series."))
+	  (t
+	   (let ((quilt-path (quilt-relative-path quilt-root buffer-file-name)))
+	     (when (not (quilt-bottom-p))
+	       (quilt-save)
+	       (let* ((patch-name (quilt-top-patch))
+		      (file-name
+		       (concat quilt-root ".pc/" patch-name "/" quilt-path))
+		      (quilt-ediff-tmp-buffer
+		       (get-buffer-create (format " *Original %s*"
+						  quilt-path))))
+		 (if arg
+		     (error "Not yet implemented.")
+		   (save-excursion
+		     (set-buffer-major-mode quilt-ediff-tmp-buffer)
+		     (set-buffer quilt-ediff-tmp-buffer)
+		     (setq buffer-read-only nil)
+		     (erase-buffer)
+		     (insert-file-contents file-name)
+		     (setq buffer-file-name file-name)
+		     (set-buffer-modified-p nil)
+		     (get major-mode 'mode-class)
+		     (hack-local-variables t)
+		     (set-auto-mode)
+		     (setq buffer-read-only t)
+		     (run-hooks 'find-file-hooks)
+		     (setq buffer-file-name nil))
+		   (ediff-buffers quilt-ediff-tmp-buffer (current-buffer)
+				  '(quilt-ediff-startup-hook)
+				  'quilt-revisions)))))))))
 
 (defun quilt-ediff-startup-hook ()
   (add-hook 'ediff-after-quit-hook-internal
@@ -548,15 +547,16 @@ the patch was last refreshed (not yet implemented)."
   (interactive "bBuffer to add: ")
   (save-excursion
     (when buffer (set-buffer buffer))
-    (cond ((null buffer-file-name)
-           (error "Buffer not visiting a file: %s" (current-buffer)))
-          ((null quilt-root)
-           (error "File not under quilt control: %s" buffer-file-name))
-          ((quilt-bottom-p)
-           (error "No patches applied."))
-          (t
-           (quilt-cmd "add" (file-name-nondirectory buffer-file-name))
-           (quilt-revert-buffer (current-buffer))))))
+    (let ((quilt-root (quilt-find-root buffer-file-name)))
+      (cond ((null buffer-file-name)
+	     (error "Buffer not visiting a file: %s" (current-buffer)))
+	    ((null quilt-root)
+	     (error "File not under quilt control: %s" buffer-file-name))
+	    ((quilt-bottom-p)
+	     (error "No patches applied."))
+	    (t
+	     (quilt-cmd "add" (file-name-nondirectory buffer-file-name))
+	     (quilt-revert-buffer (current-buffer)))))))
 
 (defun quilt-edit-patch ()
   "Edit the current quilt patch."
@@ -576,12 +576,13 @@ the patch was last refreshed (not yet implemented)."
   (interactive)
   (save-excursion
     (when buffer (set-buffer buffer))
-    (cond ((null buffer-file-name)
-           (error "Buffer not visiting a file: %s" (current-buffer)))
-          ((null quilt-root)
-           (error "File not under quilt control: %s" buffer-file-name))
-          (t (quilt-cmd "patches"
-                        (file-name-nondirectory buffer-file-name))))))
+    (let ((quilt-root (quilt-find-root buffer-file-name)))
+      (cond ((null buffer-file-name)
+	     (error "Buffer not visiting a file: %s" (current-buffer)))
+	    ((null quilt-root)
+	     (error "File not under quilt control: %s" buffer-file-name))
+	    (t (quilt-cmd "patches"
+			  (file-name-nondirectory buffer-file-name)))))))
 
 (defun quilt-unapplied ()
   "Display unapplied patch list"
@@ -599,17 +600,18 @@ the patch was last refreshed (not yet implemented)."
   (interactive "bBuffer to remove: ")
   (save-excursion
     (when buffer (set-buffer buffer))
-    (cond ((null buffer-file-name)
-           (error "Buffer not visiting a file: %s" (current-buffer)))
-          ((null quilt-root)
-           (error "File not under quilt control: %s" buffer-file-name))
-          ((quilt-bottom-p)
-           (error "No patches in series."))
-          (t
-           (let ((file-name (file-name-nondirectory buffer-file-name)))
-             (when (y-or-n-p (format "Really remove %s? " (current-buffer)))
-               (quilt-cmd "remove" file-name)
-               (quilt-revert-buffer (current-buffer))))))))
+    (let ((quilt-root (quilt-find-root buffer-file-name)))
+      (cond ((null buffer-file-name)
+	     (error "Buffer not visiting a file: %s" (current-buffer)))
+	    ((null quilt-root)
+	     (error "File not under quilt control: %s" buffer-file-name))
+	    ((quilt-bottom-p)
+	     (error "No patches in series."))
+	    (t
+	     (let ((file-name (file-name-nondirectory buffer-file-name)))
+	       (when (y-or-n-p (format "Really remove %s? " (current-buffer)))
+		 (quilt-cmd "remove" file-name)
+		 (quilt-revert-buffer (current-buffer)))))))))
 
 (defun quilt-edit-series ()
   "Edit the patch series file."
@@ -690,9 +692,6 @@ current patch.  It also provides functions for manipulating the quilt
 patch stack and ensuring that the relevant buffers are reloaded when
 they are changed by quilt."
   nil " Quilt" quilt-mode-map
-  (if (and quilt-mode buffer-file-name)
-      (setq quilt-root (quilt-find-root buffer-file-name))
-    (setq quilt-root nil))
   (quilt-update-read-only))
 
 (defun turn-on-quilt-mode ()

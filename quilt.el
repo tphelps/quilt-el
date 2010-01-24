@@ -59,6 +59,9 @@ associated with the current quilt patch.  Otherwise such files will be
 marked read-only if they're not writable or if they're not associated
 with any applied quilt patch.")
 
+(defvar quilt-dir-cache (make-hash-table :test 'equal)
+  "A mapping from directory names to the corresponding quilt root.")
+
 (defvar quilt-root nil
   "The path to the root of the quilt tree which contains the file
 visited by the current buffer, or `nil' if the file is not under quilt
@@ -121,11 +124,16 @@ the current buffer have been applied."
   "Returns the root quilt subdirectory containing FILE-NAME, or `nil'
 if no such directory exists."
   (when file-name
-    (let ((dir (file-name-directory file-name)))
-      (if (file-accessible-directory-p (concat dir ".pc")) dir
-	(let ((new-file-name (directory-file-name dir)))
-	  (when (not (string-equal file-name new-file-name))
-	    (quilt-find-root new-file-name)))))))
+    (let* ((dir (file-name-directory file-name))
+	   (cached-dir (gethash dir quilt-dir-cache t)))
+      (if (not (eq cached-dir t)) cached-dir
+	(let ((quilt-dir
+	       (if (file-accessible-directory-p (concat dir ".pc")) dir
+		 (let ((new-file-name (directory-file-name dir)))
+		   (when (not (string-equal file-name new-file-name))
+		     (quilt-find-root new-file-name))))))
+	  (puthash dir quilt-dir quilt-dir-cache)
+	  quilt-dir)))))
 
 (defun quilt-buffer-root (&optional buffer)
   "Returns the quilt-root corresponding to BUFFER buffer, reporting an
@@ -725,7 +733,11 @@ turn global quilt mode on if and only if ARG is positive.  See
     (with-current-buffer buffer
       (if global-quilt-mode
           (turn-on-quilt-mode)
-        (when quilt-mode (quilt-mode -1))))))
+        (when quilt-mode (quilt-mode -1)))))
+
+  ;; Clear the directory cache if quilt mode is being disabled.
+  (when (not global-quilt-mode)
+    (clrhash quilt-dir-cache)))
 
 ;; The function that calls turn-on-quilt-mode in each buffer.
 (defun global-quilt-mode-enable-in-buffers ()

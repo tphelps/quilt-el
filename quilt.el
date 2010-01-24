@@ -25,6 +25,7 @@
   (let ((keymap (make-sparse-keymap)))
     (define-key keymap "\C-c.+" 'quilt-next)
     (define-key keymap "\C-c.-" 'quilt-previous)
+    (define-key keymap "\C-c.?" 'quilt-help)
     (define-key keymap "\C-c.A" 'quilt-applied)
     (define-key keymap "\C-c.a" 'quilt-add)
     (define-key keymap "\C-c.D" 'quilt-delete)
@@ -80,6 +81,20 @@ with any applied quilt patch.")
   "The set of buffers for which quilt-mode may need to be enabled in
 response to a major mode change.  The list is processed in the
 post-command-hook.  See global-quilt-mode-check-later.")
+
+(defconst quilt-help-buffer "*Quilt Help*")
+(defconst quilt-help-text "All quilt commands prefaced by C-c .
+
+n  new patch,         r  refresh patch,     D  delete patch,
+a  add file,          R  remove file,
+f  find patch file,   F  list patch files,  m  patches to file,
+t  show top patch,    A  list applied,      u  list unapplied,
+p  push,              P  push all,          +  show next,
+o  pop,               O  pop all,           -  show previous,
+g  go to patch,       d  diff patch,        e  ediff file,
+h  show header,       H  edit header,       E  edit patch,
+s  show series,       S  edit series,       i  import patch,
+?  help")
 
 (defun quilt-bottom-p ()
   "Returns non-`nil' if no patches in the patch series associated with
@@ -765,3 +780,10 @@ command finishes processing.  This function is usually invoked by the
 change-major-mode- and after-change-major-mode-hooks."
   (add-to-list 'global-quilt-mode-buffers (or buffer (current-buffer)))
   (add-hook 'post-command-hook 'global-quilt-mode-check-buffers))
+
+(defun quilt-help ()
+  "Display a cheat sheet for quilt minor mode commands."
+  (interactive)
+  (with-electric-help
+   (function (lambda () (insert quilt-help-text) nil))
+   quilt-help-buffer))

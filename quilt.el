@@ -149,7 +149,7 @@ subdirectories.  Temporary files and reject files are also considered
 not to be under quilt management."
   (save-excursion
     (when buffer (set-buffer buffer))
-    (let (quilt-root (quilt-find-root buffer-file-name))
+    (let ((quilt-root (quilt-find-root buffer-file-name)))
       (and quilt-root
 	   (not (string-match "\\(~$\\|\\.rej$\\)" buffer-file-name))
 	   (not (string-match (concat "^" quilt-root quilt-patches-directory)

@@ -723,6 +723,17 @@ they are changed by quilt."
 checked.")
 (make-variable-buffer-local 'quilt-mode-major-mode)
 
+(defun quilt-clear-cache ()
+  "Discard cached quilt root directory information.
+
+Quilt-mode caches the root of the source tree, or absence
+thereof, for each directory containing a file for which a quilt
+operation has been performed.  This cache may become incorrect
+when .pc directories are created or destroyed.  The user should
+invoke this function after mucking around with such directories."
+  (interactive)
+  (clrhash quilt-dir-cache))
+
 (define-minor-mode global-quilt-mode
   "Enable or disable quilt mode in every buffer.  With prefix ARG,
 turn global quilt mode on if and only if ARG is positive.  See
@@ -749,8 +760,7 @@ turn global quilt mode on if and only if ARG is positive.  See
         (when quilt-mode (quilt-mode -1)))))
 
   ;; Clear the directory cache if quilt mode is being disabled.
-  (when (not global-quilt-mode)
-    (clrhash quilt-dir-cache)))
+  (when (not global-quilt-mode) (quilt-clear-cache)))
 
 ;; The function that calls turn-on-quilt-mode in each buffer.
 (defun global-quilt-mode-enable-in-buffers ()

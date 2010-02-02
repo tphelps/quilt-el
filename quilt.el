@@ -339,7 +339,7 @@ of strings.  Both lists should be sorted using STRING-LESSP."
   (let ((reversed-result nil))
     (loop for item in sorted-list do
 	  ;; Strip off any items in the remove list which precede this.
-	  (while (and (not (null sorted-list-to-remove))
+	  (while (and sorted-list-to-remove
 		      (string-lessp (car sorted-list-to-remove) item))
 	    (setq sorted-list-to-remove (cdr sorted-list-to-remove)))
 	  ;; If the item in our list now precedes the head of list to

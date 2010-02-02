@@ -656,11 +656,15 @@ the patch was last refreshed (not yet implemented)."
     (let ((root (quilt-buffer-root)))
       (quilt-save)
       ;; Get the list of files which are part of the current patch.
-      (let ((old-files (quilt-file-list)))
+      (let ((old-files (quilt-file-list))
+	    (new-files nil))
 	;; Delete the patch.
 	(quilt-cmd "delete" patch-name)
+	(setq new-files (and (not (quilt-bottom-p)) (quilt-file-list)))
 	;; Revert the affected buffers.
-	(quilt-revert-files root old-files)))))
+	(quilt-revert-files root old-files)
+	(quilt-update-unaffected-files
+	 root (quilt-remove-dups new-files old-files))))))
 
 (defun quilt-header-commit ()
   "Commit a change to the patch header."

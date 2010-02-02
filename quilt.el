@@ -340,11 +340,15 @@ of strings.  Both lists should be sorted using STRING-LESSP."
     (while (not (null sorted-list))
       (let ((item (car sorted-list)))
 	(setq sorted-list (cdr sorted-list))
+	;; Strip off any items in the remove list which precede this.
 	(while (and (not (null sorted-list-to-remove))
 		    (string-lessp (car sorted-list-to-remove) item))
 	  (setq sorted-list-to-remove (cdr sorted-list-to-remove)))
-	(when (and (not (null sorted-list-to-remove))
-		   (string-lessp item (car sorted-list-to-remove)))
+	;; If the item in our list now precedes the head of list to
+	;; remove, or if that list is etmpy, then include the item in
+	;; the results set.
+	(when (or (null sorted-list-to-remove)
+		  (string-lessp item (car sorted-list-to-remove)))
 	  (setq reversed-result (cons item reversed-result)))))
     (reverse reversed-result)))
 

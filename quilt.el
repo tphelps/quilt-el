@@ -309,19 +309,15 @@ reverted if its quilt root is not ROOT."
 (defun quilt-revert-files (root file-list)
   "Revert any buffer visiting a file in FILE-LIST, each of which
 should be a file path relative to root."
-  (mapc
-   (lambda (name)
-     (let ((buffer (get-file-buffer (concat root name))))
-       (if buffer (quilt-revert-buffer buffer))))
-   file-list))
+  (dolist (name file-list)
+    (let ((buffer (get-file-buffer (concat root name))))
+      (if buffer (quilt-revert-buffer buffer)))))
 
 (defun quilt-revert-buffers-for-root (root)
   "Reverts all buffers visiting files which are managed by the quilt
 tree in ROOT."
-  (mapc
-   (lambda (buffer)
-     (quilt-revert-buffer buffer root))
-   (buffer-list)))
+  (dolist (buffer (buffer-list))
+    (quilt-revert-buffer buffer root)))
 
 (defun quilt-revert-all-buffers ()
   "Revert all buffers under quilt control which aren't modified.  As a

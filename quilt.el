@@ -285,14 +285,11 @@ in the current quilt patch if it is under quilt control."
   "Update the read-only status and the mode line of each buffer
 associated with a file in FILE-LIST, each of which is assumed to have
 a path relative to QDIR."
-  (mapc
-   (lambda (name)
-     (let ((buffer (get-file-buffer (concat qdir name))))
-       (if (buffer-live-p buffer)
-           (progn
-             (message "Updating unaffected buffer %s" buffer)
-             (quilt-update-read-only buffer)))))
-   file-list))
+  (dolist (name file-list)
+    (let ((buffer (get-file-buffer (concat qdir name))))
+      (when (buffer-live-p buffer)
+	(message "Updating unaffected buffer %s" buffer)
+	(quilt-update-read-only buffer)))))
 
 (defun quilt-revert-buffer (buffer &optional root)
   "Revert a quilt buffer if the file it contains is owned by quilt and

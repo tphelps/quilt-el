@@ -148,13 +148,13 @@ if no such directory exists."
   "Returns the quilt root corresponding to BUFFER buffer, reporting an
 error if there isn't one."
   (save-excursion
-    (when buffer (set-buffer buffer)))
-  (when (null default-directory)
-    (error "Buffer has no default directory: %s" (current-buffer)))
-  (let ((root (quilt-find-root default-directory)))
-    (when (null root)
-      (error "Buffer has no quilt root: %s" (current-buffer)))
-    root))
+    (when buffer (set-buffer buffer))
+    (when (null default-directory)
+      (error "Buffer has no default directory: %s" (current-buffer)))
+    (let ((root (quilt-find-root (expand-file-name default-directory))))
+      (when (null root)
+	(error "Buffer has no quilt root: %s" (current-buffer)))
+      root)))
 
 (defun quilt-buffer-p (&optional buffer)
   "Returns non-`nil' if BUFFER is managed by quilt.  A buffer is

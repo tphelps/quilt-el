@@ -182,7 +182,7 @@ output of the command is written to BUFFER-OR-NAME."
     (with-current-buffer (get-buffer-create buffer-or-name)
       (and dir (cd dir))
       (erase-buffer)
-      (setq res (apply 'call-process "quilt" nil t nil args))
+      (setq res (apply 'process-file "quilt" nil t nil args))
       ;; Make sure the buffer ends with exactly one linefeed.
       (quilt-canonicalize-linefeeds)
       ;; If the command produced no more than one line of output then
@@ -214,7 +214,7 @@ operation fails then an error is reported."
     (with-current-buffer (get-buffer-create " *quilt-output*")
       (and dir (cd dir))
       (erase-buffer)
-      (if (= (apply 'call-process "quilt" nil t nil args) 0)
+      (if (= (apply 'process-file "quilt" nil t nil args) 0)
           (buffer-substring (point-min) (point-max))
         (error "quilt %s failed: %s" (car args)
 	       (buffer-substring (point-min) (point-max)))))))
@@ -687,7 +687,7 @@ the patch was last refreshed (not yet implemented)."
       (use-local-map quilt-header-mode-map)
       (setq major-mode 'quilt-header-mode)
       (setq quilt-patch-name patch-name)
-      (call-process "quilt" nil buffer nil "header" patch-name)
+      (process-file "quilt" nil buffer nil "header" patch-name)
       (goto-char (point-min)))))
 
 (defun quilt-series (arg)

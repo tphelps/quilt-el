@@ -99,7 +99,7 @@ s  show series,       S  edit series,       i  import patch,
 (defun quilt-bottom-p ()
   "Returns non-`nil' if no patches in the patch series associated with
 the current buffer have been applied."
-  (> (call-process "quilt" nil " *quilt-applied*" nil "applied") 0))
+  (> (process-file "quilt" nil " *quilt-applied*" nil "applied") 0))
 
 (defun quilt-relative-path (quilt-root file-name)
   "Returns FILE-NAME relative to QUILT-ROOT."

@@ -796,3 +796,5 @@ change-major-mode- and after-change-major-mode-hooks."
   (with-electric-help
    (function (lambda () (insert quilt-help-text) nil))
    quilt-help-buffer))
+
+(provide 'quilt)

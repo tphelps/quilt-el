@@ -101,6 +101,13 @@ s  show series,       S  edit series,       i  import patch,
   (file-name-as-directory
    (concat (file-name-as-directory quilt-root) ".pc")))
 
+(defun quilt-pc-path (quilt-root patch-name relative-path)
+  "Returns the path of the cached copy of QUILT-ROOT's
+RELATIVE-PATH file before PATCH-NAME was applied."
+  (concat (file-name-as-directory
+	   (concat (quilt-pc-dir quilt-root) patch-name))
+	  relative-path))
+
 (defun quilt-applied-patches-path (quilt-root)
   "Returns the path to the file listing the patches applied to QUILT-ROOT."
   (concat (quilt-pc-dir quilt-root) "applied-patches"))
@@ -151,7 +158,8 @@ if no such directory exists."
 	   (cached-dir (gethash dir quilt-dir-cache t)))
       (if (not (eq cached-dir t)) cached-dir
 	(let ((quilt-dir
-	       (if (file-accessible-directory-p (concat dir ".pc")) dir
+	       (if (file-accessible-directory-p (concat dir ".pc"))
+		   dir
 		 (let ((new-file-name (directory-file-name dir)))
 		   (when (not (string-equal file-name new-file-name))
 		     (quilt-find-root new-file-name))))))
@@ -183,7 +191,7 @@ not to be under quilt management."
 	   (not (string-match "\\(~$\\|\\.rej$\\)" buffer-file-name))
 	   (not (string-match (concat "^" quilt-root quilt-patches-directory)
 			      buffer-file-name))
-	   (not (string-match (concat "^" quilt-root ".pc")
+	   (not (string-match (concat "^" (quilt-pc-dir quilt-root))
 			      buffer-file-name))))))
 
 (defun quilt-cmd-in-buffer (buffer-or-name &rest args)
@@ -289,8 +297,8 @@ quilt-edit-top-only is non-`nil'."
 	     (dolist (dir
 		      (if quilt-edit-top-only
 			  (list (quilt-top-patch quilt-root)))
-		      (cddr (directory-files (concat quilt-root ".pc/"))))
-	       (if (file-exists-p (concat quilt-root ".pc/" dir "/" quilt-path))
+		      (cddr (directory-files (quilt-pc-dir quilt-root))))
+	       (if (file-exists-p (quilt-pc-path quilt-root dir quilt-path))
 		   (return-from 'search t)))
 	     nil)))))
 
@@ -518,7 +526,7 @@ the patch was last refreshed (not yet implemented)."
 	       (quilt-save)
 	       (let* ((patch-name (quilt-top-patch))
 		      (file-name
-		       (concat quilt-root ".pc/" patch-name "/" quilt-path))
+		       (quilt-pc-path quilt-root patch-name quilt-path))
 		      (quilt-ediff-tmp-buffer
 		       (get-buffer-create (format " *Original %s*"
 						  quilt-path))))

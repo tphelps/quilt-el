@@ -112,7 +112,7 @@ RELATIVE-PATH file before PATCH-NAME was applied."
   "Returns the path to the file listing the patches applied to QUILT-ROOT."
   (concat (quilt-pc-dir quilt-root) "applied-patches"))
 
-(defun quilt-applied-p (quilt-root)
+(defun quilt-any-applied-p (quilt-root)
   "Returns non-`nil' if at least one patch in the patch series
 associated with the QUILT-ROOT is applied."
   (file-exists-p (quilt-applied-patches-path quilt-root)))
@@ -291,7 +291,7 @@ quilt-edit-top-only is non-`nil'."
     (and quilt-root
 	 (or (not (file-exists-p buffer-file-name))
 	     (file-writable-p buffer-file-name))
-	 (quilt-applied-p quilt-root)
+	 (quilt-any-applied-p quilt-root)
 	 (let ((quilt-path (quilt-relative-path quilt-root buffer-file-name)))
 	   (block 'search
 	     (dolist (dir
@@ -391,7 +391,7 @@ there are conflicts."
     ;; Save all buffers.
     (quilt-save)
     ;; Get the list of files which are part of the current patch.
-    (let ((old-files (and (quilt-applied-p root) (quilt-file-list)))
+    (let ((old-files (and (quilt-any-applied-p root) (quilt-file-list)))
           (new-files nil))
       ;; Push the patch.
       (apply 'quilt-cmd "push" args)
@@ -417,7 +417,7 @@ there the current patch needs refreshing."
           (new-files nil))
       (apply 'quilt-cmd "pop" args)
       ;; Determine which files are affected by the new top patch.
-      (setq new-files (and (quilt-applied-p root) (quilt-file-list)))
+      (setq new-files (and (quilt-any-applied-p root) (quilt-file-list)))
       ;; Revert the files affected by the patch we just popped.
       (quilt-revert-files root old-files)
       ;; And set the read-only status of those in the new current patch.
@@ -518,11 +518,11 @@ the patch was last refreshed (not yet implemented)."
 	   (error "Buffer not visiting a file: %s" (current-buffer)))
 	  ((null quilt-root)
 	   (error "File not under quilt control: %s" buffer-file-name))
-	  ((not (quilt-applied-p quilt-root))
+	  ((not (quilt-any-applied-p quilt-root))
 	   (error "No patches in series."))
 	  (t
 	   (let ((quilt-path (quilt-relative-path quilt-root buffer-file-name)))
-	     (when (quilt-applied-p quilt-root)
+	     (when (quilt-any-applied-p quilt-root)
 	       (quilt-save)
 	       (let* ((patch-name (quilt-top-patch))
 		      (file-name
@@ -573,7 +573,7 @@ the patch was last refreshed (not yet implemented)."
       (let ((root (quilt-buffer-root)))
         (quilt-save)
 	;; Get the list of files which are part of the current patch.
-	(let ((old-files (and (quilt-applied-p root) (quilt-file-list))))
+	(let ((old-files (and (quilt-any-applied-p root) (quilt-file-list))))
 	  ;; Get quilt to make a new patch for us.
 	  (quilt-cmd "new" patch-name)
 	  ;; Update the read-only status of the old files.
@@ -594,7 +594,7 @@ the patch was last refreshed (not yet implemented)."
 	     (error "Buffer not visiting a file: %s" (current-buffer)))
 	    ((null quilt-root)
 	     (error "File not under quilt control: %s" buffer-file-name))
-	    ((not (quilt-applied-p quilt-root))
+	    ((not (quilt-any-applied-p quilt-root))
 	     (error "No patches applied."))
 	    (t
 	     (quilt-cmd "add" (file-name-nondirectory buffer-file-name))
@@ -647,7 +647,7 @@ the patch was last refreshed (not yet implemented)."
 	     (error "Buffer not visiting a file: %s" (current-buffer)))
 	    ((null quilt-root)
 	     (error "File not under quilt control: %s" buffer-file-name))
-	    ((not (quilt-applied-p quilt-root))
+	    ((not (quilt-any-applied-p quilt-root))
 	     (error "No patches in series."))
 	    (t
 	     (let ((file-name (file-name-nondirectory buffer-file-name)))
@@ -687,7 +687,7 @@ the patch was last refreshed (not yet implemented)."
 	    (new-files nil))
 	;; Delete the patch.
 	(quilt-cmd "delete" patch-name)
-	(setq new-files (and (quilt-applied-p root) (quilt-file-list)))
+	(setq new-files (and (quilt-any-applied-p root) (quilt-file-list)))
 	;; Revert the affected buffers.
 	(quilt-revert-files root old-files)
 	(quilt-update-unaffected-files

@@ -265,15 +265,18 @@ series of the current buffer."
   "Returns the name of the topmost patch on the current stack of
 applied patches."
   (if (not quilt-root)
-      (setq quilt-root (quilt-find-root buffer-file-name)))
-  (with-current-buffer (get-buffer-create " *quilt-output*")
-    (cd quilt-root)
-    (erase-buffer)
-    (if (= (process-file "tail" nil t nil "-n" "1"
-			 (quilt-applied-patches-path quilt-root)) 0)
-	(buffer-substring (point-min) (- (point-max) 1))
-      (error "Failed to read applied patches file: %s"
-	     (buffer-substring (point-min) (point-max))))))
+      (setq quilt-root (quilt-find-root default-directory)))
+  (when quilt-root
+    (with-current-buffer (get-buffer-create " *quilt-output*")
+      ;; Change directory to the quilt root to be confident that we have one.
+      (cd quilt-root)
+      (erase-buffer)
+      (if (= (process-file "tail" nil t nil "-n" "1"
+			   (expand-file-name
+			    (quilt-applied-patches-path quilt-root))) 0)
+	  (buffer-substring (point-min) (- (point-max) 1))
+	(error "Failed to read applied patches file: %s"
+	       (buffer-substring (point-min) (point-max)))))))
 
 (defun quilt-complete-list (prompt completion-list &optional initial-contents)
   "Prompt for an item from a set of choices."

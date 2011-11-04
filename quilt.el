@@ -117,11 +117,6 @@ RELATIVE-PATH file before PATCH-NAME was applied."
 associated with the QUILT-ROOT is applied."
   (file-exists-p (quilt-applied-patches-path quilt-root)))
 
-(defun quilt-bottom-p ()
-  "Returns non-`nil' if no patches in the patch series associated with
-the current buffer have been applied."
-  (> (process-file "quilt" nil " *quilt-applied*" nil "applied") 0))
-
 (defun quilt-relative-path (quilt-root file-name)
   "Returns FILE-NAME relative to QUILT-ROOT."
   (let ((rlen (length quilt-root))
@@ -249,7 +244,10 @@ tree and return the output as a list of strings."
 (defun quilt-applied-list ()
   "Returns the list of currently applied patches from the quilt patch
 series of the current buffer."
-  (and (not (quilt-bottom-p)) (quilt-cmd-to-list "applied")))
+  (let ((quilt-root (quilt-find-root buffer-file-name)))
+    (and quilt-root
+	 (quilt-any-applied-p quilt-root)
+	 (quilt-cmd-to-list "applied"))))
 
 (defun quilt-file-list (&rest arg)
   "Returns the list of files affected by the current patch."

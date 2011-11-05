@@ -11,7 +11,7 @@
 ;;;
 ;;; Usage: add (load "~/quilt.el") to your .emacs file
 
-(defconst quilt-patches-directory "patches"
+(defvar quilt-patches-directory (or (getenv "QUILT_PATCHES") "patches")
   "The name of the directory in which quilt patches live.")
 
 (defconst quilt-patch-control-dir-name ".pc"

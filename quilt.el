@@ -14,6 +14,13 @@
 (defconst quilt-patches-directory "patches"
   "The name of the directory in which quilt patches live.")
 
+(defconst quilt-patch-control-dir-name ".pc"
+  "The name of the patch control directory.")
+
+(defconst quilt-applied-patches-file-name "applied-patches"
+  "The name of the applied-patches file, which lives in the patch
+control directory.")
+
 (defvar quilt-patch-name nil
   "The name of the quilt patch relevant to the current buffer.")
 (make-variable-buffer-local 'quilt-patch-name)
@@ -99,7 +106,7 @@ s  show series,       S  edit series,       i  import patch,
 (defun quilt-pc-dir (quilt-root)
   "Returns the path to the .pc directory associated with QUILT-ROOT"
   (file-name-as-directory
-   (concat (file-name-as-directory quilt-root) ".pc")))
+   (concat (file-name-as-directory quilt-root) quilt-patch-control-dir-name)))
 
 (defun quilt-pc-path (quilt-root patch-name relative-path)
   "Returns the path of the cached copy of QUILT-ROOT's
@@ -110,7 +117,7 @@ RELATIVE-PATH file before PATCH-NAME was applied."
 
 (defun quilt-applied-patches-path (quilt-root)
   "Returns the path to the file listing the patches applied to QUILT-ROOT."
-  (concat (quilt-pc-dir quilt-root) "applied-patches"))
+  (concat (quilt-pc-dir quilt-root) quilt-applied-patches-file-name))
 
 (defun quilt-any-applied-p (quilt-root)
   "Returns non-`nil' if at least one patch in the patch series
@@ -153,7 +160,8 @@ if no such directory exists."
 	   (cached-dir (gethash dir quilt-dir-cache t)))
       (if (not (eq cached-dir t)) cached-dir
 	(let ((quilt-dir
-	       (if (file-accessible-directory-p (concat dir ".pc"))
+	       (if (file-accessible-directory-p
+		    (concat dir quilt-patch-control-dir-name))
 		   dir
 		 (let ((new-file-name (directory-file-name dir)))
 		   (when (not (string-equal file-name new-file-name))

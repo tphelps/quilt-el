@@ -277,9 +277,10 @@ applied patches."
       ;; Change directory to the quilt root to be confident that we have one.
       (cd quilt-root)
       (erase-buffer)
-      (if (= (process-file "tail" nil t nil "-n" "1"
-			   (expand-file-name
-			    (quilt-applied-patches-path quilt-root))) 0)
+      (if (= (process-file
+	      "tail" nil t nil "-n" "1"
+	      (concat (file-name-as-directory quilt-patch-control-dir-name)
+		      quilt-applied-patches-file-name)) 0)
 	  (buffer-substring (point-min) (- (point-max) 1))
 	(error "Failed to read applied patches file: %s"
 	       (buffer-substring (point-min) (point-max)))))))

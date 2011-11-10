@@ -769,12 +769,14 @@ checked.")
   "Discard cached quilt root directory information.
 
 Quilt-mode caches the root of the source tree, or absence
-thereof, for each directory containing a file for which a quilt
-operation has been performed.  This cache may become incorrect
-when .pc directories are created or destroyed.  The user should
-invoke this function after mucking around with such directories."
+thereof, for each directory containing a file with a buffer
+visiting it.  This cache will become inaccurate when .pc
+directories are created or destroyed.  The user may invoke this
+function after mucking around with such directories to clear the
+cache and reset the editable state of all buffers."
   (interactive)
-  (clrhash quilt-dir-cache))
+  (clrhash quilt-dir-cache)
+  (setq global-quilt-mode-buffers (buffer-list)))
 
 (define-minor-mode global-quilt-mode
   "Enable or disable quilt mode in every buffer.  With prefix ARG,

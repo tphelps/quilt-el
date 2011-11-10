@@ -580,14 +580,20 @@ the patch was last refreshed (not yet implemented)."
   "Create a new patch."
   (interactive "sNew patch name: ")
   (if (not (string-equal patch-name ""))
-      (let ((root (quilt-buffer-root)))
+      (let ((root (quilt-find-root default-directory)))
         (quilt-save)
 	;; Get the list of files which are part of the current patch.
-	(let ((old-files (and (quilt-any-applied-p root) (quilt-file-list))))
+	(let ((old-files
+	       (and root (quilt-any-applied-p root) (quilt-file-list))))
 	  ;; Get quilt to make a new patch for us.
 	  (quilt-cmd "new" patch-name)
 	  ;; Update the read-only status of the old files.
-	  (quilt-update-unaffected-files root old-files)))))
+	  (quilt-update-unaffected-files root old-files))
+	;; If there was no quilt root before then we've probably
+	;; created a patches directory.  Clear the cache since we've
+	;; probably just invalidated it.
+	(if (null root)
+	    (quilt-clear-cache)))))
 
 (defun quilt-applied ()
   "Display the list of patches currently applied in the current quilt area."

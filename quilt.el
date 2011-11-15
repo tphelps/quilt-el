@@ -277,6 +277,8 @@ applied patches."
       ;; Change directory to the quilt root to be confident that we have one.
       (cd quilt-root)
       (erase-buffer)
+      ;; Use tail here instead of quilt so that quilt-editable-p can
+      ;; execute correctly even if quilt isn't installed.
       (if (= (process-file
 	      "tail" nil t nil "-n" "1"
 	      (concat (file-name-as-directory quilt-patch-control-dir-name)

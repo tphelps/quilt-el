@@ -303,13 +303,13 @@ quilt-edit-top-only is non-`nil'."
 	     (file-writable-p buffer-file-name))
 	 (quilt-any-applied-p quilt-root)
 	 (let ((quilt-path (quilt-relative-path quilt-root buffer-file-name)))
-	   (block 'search
+	   (catch 'search
 	     (dolist (dir
 		      (if quilt-edit-top-only
 			  (list (quilt-top-patch quilt-root)))
 		      (cddr (directory-files (quilt-pc-dir quilt-root))))
 	       (if (file-exists-p (quilt-pc-path quilt-root dir quilt-path))
-		   (return-from 'search t)))
+		   (throw 'search t)))
 	     nil)))))
 
 (defun quilt-update-read-only (&optional buffer)

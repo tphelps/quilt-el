@@ -150,21 +150,6 @@ associated with the QUILT-ROOT is applied."
              file-name quilt-root))
     (substring file-name rlen)))
 
-(defun quilt-canonicalize-linefeeds (&optional buffer)
-  "Make sure there is precisely one linefeed at the end of BUFFER."
-  (save-excursion
-    (if buffer (set-buffer buffer))
-    (goto-char (point-max))
-    (while (eq (char-before) ?\n)
-      (delete-char -1))
-    (insert ?\n)))
-
-(defun quilt-save ()
-  "Save all quilt buffers to disk."
-  ;; XEmacs treats the second argument as a boolean indicating whether
-  ;; or not to ask about "certain non-file buffers".
-  (save-some-buffers nil (lambda () (quiltless-find-root buffer-file-name))))
-
 (defun quiltless-find-root (file-name)
   "Returns the root quilt subdirectory containing FILE-NAME, or `nil'
 if no such directory exists."
@@ -181,6 +166,76 @@ if no such directory exists."
 		     (quiltless-find-root new-file-name))))))
 	  (puthash dir quilt-dir quilt-dir-cache)
 	  quilt-dir)))))
+
+(defun quiltless-top-patch (&optional quilt-root)
+  "Returns the name of the topmost patch on the current stack of
+applied patches."
+  (if (not quilt-root)
+      (setq quilt-root (quiltless-find-root default-directory)))
+  (when quilt-root
+    (with-current-buffer (get-buffer-create " *quilt-output*")
+      ;; Change directory to the quilt root to be confident that we have one.
+      (cd quilt-root)
+      (erase-buffer)
+      ;; Use tail here instead of quilt so that quilt-mode can execute
+      ;; without error even if quilt isn't installed.
+      (if (= (process-file
+	      "tail" nil t nil "-n" "1"
+	      (concat (file-name-as-directory quilt-patch-control-dir-name)
+		      quilt-applied-patches-file-name)) 0)
+	  (buffer-substring (point-min) (- (point-max) 1))
+	(error "Failed to read applied patches file: %s"
+	       (buffer-substring (point-min) (point-max)))))))
+
+(defun quiltless-editable-p (&optional buffer)
+  "Returns non-`nil' if BUFFER is visiting a file which should be
+editable.  To be editable, the file must be writable if it exists and
+part of the current quilt patch, or any applied quilt patch if
+quilt-edit-top-only is non-`nil'."
+  (let ((quilt-root (quiltless-find-root buffer-file-name)))
+    (and quilt-root
+	 (or (not (file-exists-p buffer-file-name))
+	     (file-writable-p buffer-file-name))
+	 (quiltless-any-applied-p quilt-root)
+	 (let ((quilt-path
+		(quiltless-relative-path quilt-root buffer-file-name)))
+	   (catch 'search
+	     (dolist (dir
+		      (if quilt-edit-top-only
+			  (list (quiltless-top-patch quilt-root)))
+		      (cddr (directory-files (quiltless-pc-dir quilt-root))))
+	       (if (file-exists-p (quiltless-pc-path quilt-root dir
+						     quilt-path))
+		   (throw 'search t)))
+	     nil)))))
+
+(defun quiltless-update-read-only (&optional buffer)
+  "Set the read-only status of a buffer to reflect whether or not it's
+in the current quilt patch if it is under quilt control."
+  (save-excursion
+    (when buffer (set-buffer buffer))
+    (when (quiltless-find-root buffer-file-name)
+      (setq buffer-read-only
+	    (or (and buffer-file-name (file-exists-p buffer-file-name)
+		     (not (file-writable-p buffer-file-name)))
+		(and (not (quiltless-editable-p))))))))
+
+
+
+(defun quilt-canonicalize-linefeeds (&optional buffer)
+  "Make sure there is precisely one linefeed at the end of BUFFER."
+  (save-excursion
+    (if buffer (set-buffer buffer))
+    (goto-char (point-max))
+    (while (eq (char-before) ?\n)
+      (delete-char -1))
+    (insert ?\n)))
+
+(defun quilt-save ()
+  "Save all quilt buffers to disk."
+  ;; XEmacs treats the second argument as a boolean indicating whether
+  ;; or not to ask about "certain non-file buffers".
+  (save-some-buffers nil (lambda () (quiltless-find-root buffer-file-name))))
 
 (defun quilt-buffer-root (&optional buffer)
   "Returns the quilt root corresponding to BUFFER buffer, reporting an
@@ -280,65 +335,12 @@ series of the current buffer."
   "Returns the patch series of the quilt environment for the current buffer."
   (quilt-cmd-to-list "series"))
 
-(defun quiltless-top-patch (&optional quilt-root)
-  "Returns the name of the topmost patch on the current stack of
-applied patches."
-  (if (not quilt-root)
-      (setq quilt-root (quiltless-find-root default-directory)))
-  (when quilt-root
-    (with-current-buffer (get-buffer-create " *quilt-output*")
-      ;; Change directory to the quilt root to be confident that we have one.
-      (cd quilt-root)
-      (erase-buffer)
-      ;; Use tail here instead of quilt so that quilt-mode can execute
-      ;; without error even if quilt isn't installed.
-      (if (= (process-file
-	      "tail" nil t nil "-n" "1"
-	      (concat (file-name-as-directory quilt-patch-control-dir-name)
-		      quilt-applied-patches-file-name)) 0)
-	  (buffer-substring (point-min) (- (point-max) 1))
-	(error "Failed to read applied patches file: %s"
-	       (buffer-substring (point-min) (point-max)))))))
-
 (defun quilt-complete-list (prompt completion-list &optional initial-contents)
   "Prompt for an item from a set of choices."
   (completing-read prompt
                    (mapcar (lambda (option)
                              (cons option nil)) completion-list)
                    nil t initial-contents))
-
-(defun quiltless-editable-p (&optional buffer)
-  "Returns non-`nil' if BUFFER is visiting a file which should be
-editable.  To be editable, the file must be writable if it exists and
-part of the current quilt patch, or any applied quilt patch if
-quilt-edit-top-only is non-`nil'."
-  (let ((quilt-root (quiltless-find-root buffer-file-name)))
-    (and quilt-root
-	 (or (not (file-exists-p buffer-file-name))
-	     (file-writable-p buffer-file-name))
-	 (quiltless-any-applied-p quilt-root)
-	 (let ((quilt-path
-		(quiltless-relative-path quilt-root buffer-file-name)))
-	   (catch 'search
-	     (dolist (dir
-		      (if quilt-edit-top-only
-			  (list (quiltless-top-patch quilt-root)))
-		      (cddr (directory-files (quiltless-pc-dir quilt-root))))
-	       (if (file-exists-p (quiltless-pc-path quilt-root dir
-						     quilt-path))
-		   (throw 'search t)))
-	     nil)))))
-
-(defun quiltless-update-read-only (&optional buffer)
-  "Set the read-only status of a buffer to reflect whether or not it's
-in the current quilt patch if it is under quilt control."
-  (save-excursion
-    (when buffer (set-buffer buffer))
-    (when (quiltless-find-root buffer-file-name)
-      (setq buffer-read-only
-	    (or (and buffer-file-name (file-exists-p buffer-file-name)
-		     (not (file-writable-p buffer-file-name)))
-		(and (not (quiltless-editable-p))))))))
 
 (defun quilt-update-unaffected-files (qdir file-list)
   "Update the read-only status and the mode line of each buffer

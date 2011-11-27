@@ -571,7 +571,6 @@ the patch was last refreshed (not yet implemented)."
 		     (insert-file-contents file-name)
 		     (setq buffer-file-name file-name)
 		     (set-buffer-modified-p nil)
-		     (get major-mode 'mode-class)
 		     (hack-local-variables t)
 		     (set-auto-mode)
 		     (setq buffer-read-only t)

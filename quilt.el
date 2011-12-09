@@ -187,11 +187,11 @@ applied patches."
 	(error "Failed to read applied patches file: %s"
 	       (buffer-substring (point-min) (point-max)))))))
 
-(defun quiltless-editable-p (&optional buffer)
-  "Returns non-`nil' if BUFFER is visiting a file which should be
-editable.  To be editable, the file must be writable if it exists and
-part of the current quilt patch, or any applied quilt patch if
-quilt-edit-top-only is non-`nil'."
+(defun quiltless-editable-p ()
+  "Returns non-`nil' if the current buffer is visiting a file
+which should be editable.  To be editable, the file must be
+writable if it exists and part of the current quilt patch, or any
+applied quilt patch if quilt-edit-top-only is non-`nil'."
   (let ((quilt-root (quiltless-find-root buffer-file-name)))
     (and quilt-root
 	 (or (not (file-exists-p buffer-file-name))
@@ -222,10 +222,10 @@ in the current quilt patch if it is under quilt control."
 
 
 
-(defun quilt-canonicalize-linefeeds (&optional buffer)
-  "Make sure there is precisely one linefeed at the end of BUFFER."
+(defun quilt-canonicalize-linefeeds ()
+  "Make sure there is precisely one linefeed at the end of the
+current buffer."
   (save-excursion
-    (if buffer (set-buffer buffer))
     (goto-char (point-max))
     (while (eq (char-before) ?\n)
       (delete-char -1))
@@ -237,11 +237,10 @@ in the current quilt patch if it is under quilt control."
   ;; or not to ask about "certain non-file buffers".
   (save-some-buffers nil (lambda () (quiltless-find-root buffer-file-name))))
 
-(defun quilt-buffer-root (&optional buffer)
-  "Returns the quilt root corresponding to BUFFER buffer, reporting an
-error if there isn't one."
+(defun quilt-buffer-root ()
+  "Returns the quilt root corresponding to the current buffer,
+reporting an error if there isn't one."
   (save-excursion
-    (when buffer (set-buffer buffer))
     (when (null default-directory)
       (error "Buffer has no default directory: %s" (current-buffer)))
     (let ((root (quiltless-find-root (expand-file-name default-directory))))
@@ -249,14 +248,13 @@ error if there isn't one."
 	(error "Buffer has no quilt root: %s" (current-buffer)))
       root)))
 
-(defun quilt-buffer-p (&optional buffer)
-  "Returns non-`nil' if BUFFER is managed by quilt.  A buffer is
-considered to be managed by quilt if it is visiting a file which lives
-in or under a quilt directory but isn't within the .pc or patches
-subdirectories.  Temporary files and reject files are also considered
-not to be under quilt management."
+(defun quilt-buffer-p ()
+  "Returns non-`nil' if the current buffer is managed by quilt.
+A buffer is considered to be managed by quilt if it is visiting a
+file which lives in or under a quilt directory but isn't within
+the .pc or patches subdirectories.  Temporary files and reject
+files are also considered not to be under quilt management."
   (save-excursion
-    (when buffer (set-buffer buffer))
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
       (and quilt-root
 	   (not (string-match "\\(~$\\|\\.rej$\\)" buffer-file-name))
@@ -620,11 +618,10 @@ the patch was last refreshed (not yet implemented)."
   (interactive)
   (quilt-cmd "applied"))
 
-(defun quilt-add (&optional buffer)
-  "Add the file being visited by BUFFER to the current patch."
+(defun quilt-add ()
+  "Add the file being visited by the current to the current patch."
   (interactive "bBuffer to add: ")
   (save-excursion
-    (when buffer (set-buffer buffer))
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
       (cond ((null buffer-file-name)
 	     (error "Buffer not visiting a file: %s" (current-buffer)))
@@ -650,11 +647,11 @@ the patch was last refreshed (not yet implemented)."
       (message "Current buffer: %S" (current-buffer))
       (toggle-read-only))))
 
-(defun quilt-patches (&optional buffer)
-  "Display the list of patches which modify the file visited by BUFFER."
+(defun quilt-patches ()
+  "Display the list of patches which modify the file visited by
+the current buffer."
   (interactive)
   (save-excursion
-    (when buffer (set-buffer buffer))
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
       (cond ((null buffer-file-name)
 	     (error "Buffer not visiting a file: %s" (current-buffer)))
@@ -674,11 +671,11 @@ the patch was last refreshed (not yet implemented)."
   (quilt-save)
   (quilt-cmd "refresh"))
 
-(defun quilt-remove (&optional buffer)
-  "Removes the file visited by BUFFER from the current patch."
+(defun quilt-remove ()
+  "Removes the file visited by the current buffer from the
+current patch."
   (interactive "bBuffer to remove: ")
   (save-excursion
-    (when buffer (set-buffer buffer))
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
       (cond ((null buffer-file-name)
 	     (error "Buffer not visiting a file: %s" (current-buffer)))
@@ -856,11 +853,11 @@ find-file-hook; see also global-quilt-mode-check-later."
   (setq global-quilt-mode-buffers nil)
   (remove-hook 'post-command-hook 'global-quilt-mode-check-buffers))
 
-(defun global-quilt-mode-check-later (&optional buffer)
+(defun global-quilt-mode-check-later ()
   "Arrange to put the current buffer into quilt-mode once the current
 command finishes processing.  This function is usually invoked by the
 change-major-mode- and after-change-major-mode-hooks."
-  (add-to-list 'global-quilt-mode-buffers (or buffer (current-buffer)))
+  (add-to-list 'global-quilt-mode-buffers (current-buffer))
   (add-hook 'post-command-hook 'global-quilt-mode-check-buffers))
 
 (defun quilt-help ()

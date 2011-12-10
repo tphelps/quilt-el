@@ -618,10 +618,10 @@ the patch was last refreshed (not yet implemented)."
   (interactive)
   (quilt-cmd "applied"))
 
-(defun quilt-add ()
-  "Add the file being visited by the current to the current patch."
+(defun quilt-add (buffer)
+  "Add the file visited by BUFFER to the current patch."
   (interactive "bBuffer to add: ")
-  (save-excursion
+  (with-current-buffer buffer
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
       (cond ((null buffer-file-name)
 	     (error "Buffer not visiting a file: %s" (current-buffer)))
@@ -671,11 +671,10 @@ the current buffer."
   (quilt-save)
   (quilt-cmd "refresh"))
 
-(defun quilt-remove ()
-  "Removes the file visited by the current buffer from the
-current patch."
+(defun quilt-remove (buffer)
+  "Removes the file visited by BUFFER from the current patch."
   (interactive "bBuffer to remove: ")
-  (save-excursion
+  (with-current-buffer buffer
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
       (cond ((null buffer-file-name)
 	     (error "Buffer not visiting a file: %s" (current-buffer)))

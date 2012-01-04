@@ -48,7 +48,9 @@ control directory.")
     (define-key keymap "\C-c.m" 'quilt-patches)
     (define-key keymap "\C-c.n" 'quilt-new)
     (define-key keymap "\C-c.O" 'quilt-pop-all)
+    (define-key keymap "\C-c.\M-o" 'quilt-force-pop)
     (define-key keymap "\C-c.o" 'quilt-pop)
+    (define-key keymap "\C-c.\M-p" 'quilt-force-push)
     (define-key keymap "\C-c.P" 'quilt-push-all)
     (define-key keymap "\C-c.p" 'quilt-push)
     (define-key keymap "\C-c.R" 'quilt-remove)
@@ -409,67 +411,80 @@ appear in LIST-B."
   (quilt-remove-sorted-dups (sort list-a 'string-lessp)
 			    (sort list-b 'string-lessp)))
 
+(defun quilt-do-push (args check-all)
+  "Push the current patch for the quilt working area associated
+with the current buffer's default directory.  ARGS is a list of
+additional parameters to pass to `quilt push'.  If CHECK-ALL is
+non-`nil' then all files in all patches applied at the end of the
+push operation are reverted.  Otherwise only files in the
+newly-pushed patch are checked."
+  (let* ((root (quilt-buffer-root))
+	(old-files (and (quiltless-any-applied-p root) (quilt-file-list))))
+    (quilt-save)
+    (apply 'quilt-cmd "push" args)
+    (let ((new-files (and (quiltless-any-applied-p root)
+			  (quilt-file-list check-all))))
+    (quilt-revert-files root new-files)
+    (quilt-update-unaffected-files
+     root (quilt-remove-dups old-files new-files)))))
+
 (defun quilt-push (&optional arg)
   "Push the next patch for the quilt directory for the default
-directory of the current buffer.  If ARG is non-`nil', push even if
-there are conflicts."
-  (interactive "P")
-  (let ((root (quilt-buffer-root))
-        (args (when arg '("-f"))))
-    ;; Save all buffers.
-    (quilt-save)
-    ;; Get the list of files which are part of the current patch.
-    (let ((old-files (and (quiltless-any-applied-p root) (quilt-file-list)))
-          (new-files nil))
-      ;; Push the patch.
-      (apply 'quilt-cmd "push" args)
-      ;; Determine which files are affected by the new patch.
-      (setq new-files (quilt-file-list))
-      ;; Revert the new files to update their contents.
-      (quilt-revert-files root new-files)
-      ;; And set the read-only status of those in the previous patch.
-      (quilt-update-unaffected-files
-       root (quilt-remove-dups old-files new-files)))))
+directory of the current buffer.  If ARG is specified then push
+that many patches."
+  (interactive "p")
+  (quilt-do-push (if arg (list arg) nil) (if arg t nil)))
 
-(defun quilt-pop (&optional arg)
-  "Pop the current patch for the quilt directory for the default
-directory of the current buffer.  If ARG is non-`nil', pop even if
-there the current patch needs refreshing."
-  (interactive "P")
-  (let ((root (quilt-buffer-root))
-        (args (when arg '("-f"))))
-    ;; Save all buffers.
-    (quilt-save)
-    ;; Get the list of files which are part of the current patch.
-    (let ((old-files (quilt-file-list))
-          (new-files nil))
-      (apply 'quilt-cmd "pop" args)
-      ;; Determine which files are affected by the new top patch.
-      (setq new-files (and (quiltless-any-applied-p root) (quilt-file-list)))
-      ;; Revert the files affected by the patch we just popped.
-      (quilt-revert-files root old-files)
-      ;; And set the read-only status of those in the new current patch.
-      (quilt-update-unaffected-files
-       root (quilt-remove-dups new-files old-files)))))
+(defun quilt-force-push ()
+  "Push the current patch for the quilt directory for the default
+directory of the current buffer even if there the conflicts."
+  (interactive)
+  (quilt-do-push '("-f") nil))
 
 (defun quilt-push-all ()
   "Push all remaining patches."
   (interactive)
-  (let ((root (quilt-buffer-root)))
+  (quilt-do-push '("-a") t))
+
+
+(defun quilt-do-pop (args check-all)
+  "Pop the current patch for the quilt working area associated
+with the current buffer's default directory.  ARGS is a list of
+additional parameters to pass to `quilt pop'.  If CHECK-ALL is
+non-`nil' then all files in all applied patches are reverted.
+Otherwise only files in the current patch are checked."
+  (let ((root (quilt-buffer-root))
+	(old-files (quilt-file-list check-all)))
     (quilt-save)
-    (quilt-cmd "push" "-a")
-    ;; FIX ME: we should be able to determine precisely which buffers
-    ;; need to be reverted.
-    (quilt-revert-buffers-for-root root)))
+    (apply 'quilt-cmd "pop" args)
+    (let ((new-files (and (quiltless-any-applied-p root) (quilt-file-list))))
+      ;; Revert the files affected by the patch(es) we just popped.
+      (quilt-revert-files root old-files)
+      ;; Update the read-only status of those in the new current patch
+      ;; that weren't reverted.
+      (quilt-update-unaffected-files
+       root
+       (quilt-remove-dups new-files old-files)))))
+
+(defun quilt-pop (&optional arg)
+  "Pop the current patch for the quilt directory for the default
+directory of the current buffer.  If ARG is specified then pop
+that many patches."
+  (interactive "p")
+  (quilt-do-pop (if arg (list arg) nil) (if arg t nil)))
+
+(defun quilt-force-pop ()
+  "Pop the current patch for the quilt directory for the default
+directory of the current buffer even if there the current patch
+needs refreshing."
+  (interactive)
+  (quilt-do-pop '("-f") nil))
 
 (defun quilt-pop-all ()
   "Pop all applied patches."
   (interactive)
-  (let ((root (quilt-buffer-root)))
-    (quilt-save)
-    (let ((old-files (quilt-file-list t)))
-      (quilt-cmd "pop" "-a")
-      (quilt-revert-files root old-files))))
+  (quilt-do-pop '("-a") t))
+
 
 (defun quilt-goto (patch-name)
   "Push or pop until PATCH-NAME is the current quilt patch."

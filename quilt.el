@@ -433,7 +433,7 @@ newly-pushed patch are checked."
 directory of the current buffer.  If ARG is specified then push
 that many patches."
   (interactive "p")
-  (when (= arg 1) (setq arg nil))
+  (setq arg (if (= arg 1) nil (number-to-string arg)))
   (quilt-do-push (if arg (list arg) nil) arg))
 
 (defun quilt-force-push ()
@@ -472,8 +472,8 @@ Otherwise only files in the current patch are checked."
 directory of the current buffer.  If ARG is specified then pop
 that many patches."
   (interactive "p")
-  (when (= arg 1) (setq arg nil))
-  (quilt-do-pop (if arg (list (number-to-string arg)) nil) arg))
+  (setq arg (if (= arg 1) nil (number-to-string arg)))
+  (quilt-do-pop (if arg (list arg) nil) arg))
 
 (defun quilt-force-pop ()
   "Pop the current patch for the quilt directory for the default

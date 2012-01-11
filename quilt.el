@@ -662,7 +662,7 @@ the patch was last refreshed (not yet implemented)."
         (error "Patch does not yet exist: %s" patch-file-name)
       (find-file patch-file-name)
       (message "Current buffer: %S" (current-buffer))
-      (toggle-read-only))))
+      (setq buffer-read-only t))))
 
 (defun quilt-patches ()
   "Display the list of patches which modify the file visited by

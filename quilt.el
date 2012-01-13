@@ -342,14 +342,14 @@ series of the current buffer."
                              (cons option nil)) completion-list)
                    nil t initial-contents))
 
-(defun quilt-update-unaffected-files (qdir file-list)
+(defun quilt-update-unmodified-files (qdir file-list)
   "Update the read-only status and the mode line of each buffer
 associated with a file in FILE-LIST, each of which is assumed to have
 a path relative to QDIR."
   (dolist (name file-list)
     (let ((buffer (get-file-buffer (concat qdir name))))
       (when (buffer-live-p buffer)
-	(message "Updating unaffected buffer %s" buffer)
+	(message "Updating read-only status of buffer %s" buffer)
 	(quiltless-update-read-only buffer)))))
 
 (defun quilt-revert-buffer (buffer &optional root)
@@ -425,7 +425,7 @@ newly-pushed patch are checked."
     (let ((new-files (and (quiltless-any-applied-p root)
 			  (quilt-file-list check-all))))
     (quilt-revert-files root new-files)
-    (quilt-update-unaffected-files
+    (quilt-update-unmodified-files
      root (quilt-remove-dups old-files new-files)))))
 
 (defun quilt-push (&optional arg)
@@ -463,7 +463,7 @@ Otherwise only files in the current patch are checked."
       (quilt-revert-files root old-files)
       ;; Update the read-only status of those in the new current patch
       ;; that weren't reverted.
-      (quilt-update-unaffected-files
+      (quilt-update-unmodified-files
        root
        (quilt-remove-dups new-files old-files)))))
 
@@ -623,7 +623,7 @@ the patch was last refreshed (not yet implemented)."
 	  ;; Get quilt to make a new patch for us.
 	  (quilt-cmd "new" patch-name)
 	  ;; Update the read-only status of the old files.
-	  (quilt-update-unaffected-files root old-files))
+	  (quilt-update-unmodified-files root old-files))
 	;; If there was no quilt root before then we've probably
 	;; created a patches directory.  Clear the cache since we've
 	;; probably just invalidated it.
@@ -742,7 +742,7 @@ the current buffer."
 			     (quilt-file-list)))
 	;; Revert the affected buffers.
 	(quilt-revert-files root old-files)
-	(quilt-update-unaffected-files
+	(quilt-update-unmodified-files
 	 root (quilt-remove-dups new-files old-files))))))
 
 (defun quilt-header-commit ()

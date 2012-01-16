@@ -430,10 +430,10 @@ newly-pushed patch are checked."
 
 (defun quilt-push (&optional arg)
   "Push the next patch for the quilt directory for the default
-directory of the current buffer.  If ARG is specified then push
-that many patches."
+directory of the current buffer.  If ARG is non-`nil' then push
+that many patches, otherwise push only one."
   (interactive "p")
-  (setq arg (if (= arg 1) nil (number-to-string arg)))
+  (setq arg (when (not (or (null arg) (= arg 1))) (number-to-string arg)))
   (quilt-do-push (if arg (list arg) nil) arg))
 
 (defun quilt-force-push ()
@@ -469,10 +469,10 @@ Otherwise only files in the current patch are checked."
 
 (defun quilt-pop (&optional arg)
   "Pop the current patch for the quilt directory for the default
-directory of the current buffer.  If ARG is specified then pop
+directory of the current buffer.  If ARG is non-`nil' then pop
 that many patches."
   (interactive "p")
-  (setq arg (if (= arg 1) nil (number-to-string arg)))
+  (setq arg (when (not (or (null arg) (= arg 1))) (number-to-string arg)))
   (quilt-do-pop (if arg (list arg) nil) arg))
 
 (defun quilt-force-pop ()

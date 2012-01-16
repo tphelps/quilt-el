@@ -433,17 +433,18 @@ newly-pushed patch are checked."
 directory of the current buffer.  If ARG is non-`nil' then push
 that many patches, otherwise push only one."
   (interactive "p")
-  (setq arg (when (not (or (null arg) (= arg 1))) (number-to-string arg)))
-  (quilt-do-push (if arg (list arg) nil) arg))
+  (let ((args (when (not (or (null arg) (= arg 1)))
+		(list (number-to-string arg)))))
+    (quilt-do-push args args)))
 
 (defun quilt-force-push (&option arg)
   "Push the current patch for the quilt directory for the default
 directory of the current buffer even if there the conflicts.  If
 ARG is non-`nil' then force-push that many patches."
   (interactive "p")
-  (setq arg (when (not (or (null arg) (= arg 1)))
-	      (list (number-to-string arg))))
-  (quilt-do-push (cons "-f" arg) arg))
+  (let ((args (cons "-f" (when (not (or (null arg) (= arg 1)))
+			   (list (number-to-string arg))))))
+    (quilt-do-push args args)))
 
 
 (defun quilt-push-all ()
@@ -476,8 +477,9 @@ Otherwise only files in the current patch are checked."
 directory of the current buffer.  If ARG is non-`nil' then pop
 that many patches."
   (interactive "p")
-  (setq arg (when (not (or (null arg) (= arg 1))) (number-to-string arg)))
-  (quilt-do-pop (if arg (list arg) nil) arg))
+  (let ((args (when (not (or (null arg) (= arg 1)))
+		(list (number-to-string arg)))))
+    (quilt-do-pop args args)))
 
 (defun quilt-force-pop (&optional arg)
   "Pop the current patch for the quilt directory for the default
@@ -485,9 +487,9 @@ directory of the current buffer even if there the current patch
 needs refreshing.  If ARG is non-`nil' then force-pop that many
 patches."
   (interactive "p")
-  (setq arg (when (not (or (null arg) (= arg 1)))
-	      (list (number-to-string arg))))
-  (quilt-do-pop (cons "-f" arg) arg))
+  (let ((args (cons "-f" (when (not (or (null arg) (= arg 1)))
+			   (list (number-to-string arg))))))
+    (quilt-do-pop args args)))
 
 (defun quilt-pop-all ()
   "Pop all applied patches."

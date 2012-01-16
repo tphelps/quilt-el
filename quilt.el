@@ -436,11 +436,15 @@ that many patches, otherwise push only one."
   (setq arg (when (not (or (null arg) (= arg 1))) (number-to-string arg)))
   (quilt-do-push (if arg (list arg) nil) arg))
 
-(defun quilt-force-push ()
+(defun quilt-force-push (&option arg)
   "Push the current patch for the quilt directory for the default
-directory of the current buffer even if there the conflicts."
-  (interactive)
-  (quilt-do-push '("-f") nil))
+directory of the current buffer even if there the conflicts.  If
+ARG is non-`nil' then force-push that many patches."
+  (interactive "p")
+  (setq arg (when (not (or (null arg) (= arg 1)))
+	      (list (number-to-string arg))))
+  (quilt-do-push (cons "-f" arg) arg))
+
 
 (defun quilt-push-all ()
   "Push all remaining patches."
@@ -475,12 +479,15 @@ that many patches."
   (setq arg (when (not (or (null arg) (= arg 1))) (number-to-string arg)))
   (quilt-do-pop (if arg (list arg) nil) arg))
 
-(defun quilt-force-pop ()
+(defun quilt-force-pop (&optional arg)
   "Pop the current patch for the quilt directory for the default
 directory of the current buffer even if there the current patch
-needs refreshing."
-  (interactive)
-  (quilt-do-pop '("-f") nil))
+needs refreshing.  If ARG is non-`nil' then force-pop that many
+patches."
+  (interactive "p")
+  (setq arg (when (not (or (null arg) (= arg 1)))
+	      (list (number-to-string arg))))
+  (quilt-do-pop (cons "-f" arg) arg))
 
 (defun quilt-pop-all ()
   "Pop all applied patches."

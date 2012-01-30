@@ -437,9 +437,9 @@ that many patches, otherwise push only one."
 		(list (number-to-string arg)))))
     (quilt-do-push args args)))
 
-(defun quilt-force-push (&option arg)
+(defun quilt-force-push (&optional arg)
   "Push the current patch for the quilt directory for the default
-directory of the current buffer even if there the conflicts.  If
+directory of the current buffer even if there are conflicts.  If
 ARG is non-`nil' then force-push that many patches."
   (interactive "p")
   (let ((args (cons "-f" (when (not (or (null arg) (= arg 1)))

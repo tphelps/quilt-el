@@ -724,6 +724,17 @@ the current buffer."
           (error "Patch series file not found: %s" series-path)
         (find-file series-path)))))
 
+(defun quilt-rename (new-patch-name)
+  "Rename the current quilt patch."
+  (interactive "sNew name for patch: ")
+  (when (not (string-equal new-patch-name ""))
+    (let ((quilt-root (quiltless-find-root default-directory)))
+      (cond ((null quilt-root)
+             (error "File not under quilt control: %s" buffer-file-name))
+            ((not (quiltless-any-applied-p quilt-root))
+             (error "No current patch."))
+            (t (quilt-cmd "rename" new-patch-name))))))
+
 (defun quilt-header (patch-name)
   "Display the header of a quilt patch."
   (interactive

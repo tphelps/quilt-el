@@ -189,6 +189,23 @@ applied patches."
 	(error "Failed to read applied patches file: %s"
 	       (buffer-substring (point-min) (point-max)))))))
 
+(defun quiltless-applied-patches (quilt-root)
+  "Returns a list of the names of applied patches."
+  (when quilt-root
+    (with-current-buffer (get-buffer-create " *quilt-output*")
+      ;; Change directory to the quilt root to be confident we have one.
+      (cd quilt-root)
+      (erase-buffer)
+      ;; Use cat here instead of quilt so that quilt-mode can execute
+      ;; without error even if quilt isn't installed.
+      (if (= (process-file
+              "cat" nil t nil
+              (concat (file-name-as-directory quilt-patch-control-dir-name)
+                      quilt-applied-patches-file-name)) 0)
+          (split-string (buffer-substring (point-min) (- (point-max) 1)))
+        (error "Failed to read applied patches file: %s"
+               (buffer-substring (point-min) (point-max)))))))
+
 (defun quiltless-editable-p ()
   "Returns non-`nil' if the current buffer is visiting a file
 which should be editable.  To be editable, the file must be
@@ -204,11 +221,11 @@ applied quilt patch if quilt-edit-top-only is non-`nil'."
 	   (catch 'search
 	     (dolist (dir
 		      (if quilt-edit-top-only
-			  (list (quiltless-top-patch quilt-root)))
-		      (cddr (directory-files (quiltless-pc-dir quilt-root))))
-	       (if (file-exists-p (quiltless-pc-path quilt-root dir
-						     quilt-path))
-		   (throw 'search t)))
+			  (list (quiltless-top-patch quilt-root))
+                        (quiltless-applied-patches quilt-root)))
+	       (when (file-exists-p (quiltless-pc-path quilt-root dir
+                                                       quilt-path))
+                 (throw 'search t)))
 	     nil)))))
 
 (defun quiltless-update-read-only (&optional buffer)

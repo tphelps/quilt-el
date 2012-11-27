@@ -32,6 +32,7 @@ control directory.")
   (let ((keymap (make-sparse-keymap)))
     (define-key keymap "\C-c.+" 'quilt-next)
     (define-key keymap "\C-c.-" 'quilt-previous)
+    (define-key keymap "\C-c./" 'quilt-root)
     (define-key keymap "\C-c.?" 'quilt-help)
     (define-key keymap "\C-c.A" 'quilt-applied)
     (define-key keymap "\C-c.a" 'quilt-add)
@@ -636,6 +637,16 @@ the patch was last refreshed (not yet implemented)."
     (let ((window (get-buffer-window tmp-buffer t)))
       (when window (delete-window window))
       (kill-buffer tmp-buffer))))
+
+(defun quilt-root ()
+  "Returns the (cached) root of the quilt tree corresponding to
+the current buffer.  If quilt is misbehaving, use this to see if
+the wrong quilt root has been cached.  See also quilt-clear-cache."
+  (interactive)
+  (let ((root (quiltless-find-root default-directory)))
+    (if root
+        (message "Quilt root: %s" root)
+      (message "No quilt root found"))))
 
 (defun quilt-new (patch-name)
   "Create a new patch."

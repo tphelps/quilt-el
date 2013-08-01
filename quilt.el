@@ -548,10 +548,6 @@ patches."
   "Find a file in the current quilt patch."
   (interactive
    (let ((file-list (quilt-file-list)))
-     (when (null file-list)
-       (let ((top (quiltless-top-patch)))
-         (if top (error "Patch is empty: %s" top)
-           (error "No patches in series."))))
      (list (quilt-complete-list "Find file: " file-list))))
   (when (not (string-equal file-name ""))
     (let ((root (quilt-buffer-root)))

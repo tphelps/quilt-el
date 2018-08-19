@@ -1,4 +1,4 @@
-;;; quilt.el v0.45.4 - a minor mode for working with files in quilt
+;;; quilt.el v0.45.4 - a minor mode for working with files in quilt -*- lexical-binding: t -*-
 ;;; http://stakeuchi.sakura.ne.jp/dev/quilt-el
 ;;;
 ;;; Copyright 2005  Matt Mackall <mpm@selenic.com>
@@ -576,7 +576,7 @@ patches."
 
 (defvar quilt-ediff-tmp-buffer nil)
 
-(defun quilt-ediff (&optional arg)
+(defun quilt-ediff (&optional _arg)
   "Use ediff to display the changes made to the current buffer by
 current quilt patch.  If ARG is non-`nil', display the changes since
 the patch was last refreshed (not yet implemented)."

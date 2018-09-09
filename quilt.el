@@ -142,28 +142,29 @@ associated with the QUILT-ROOT is applied."
 
 (defun quiltless-relative-path (quilt-root file-name)
   "Returns FILE-NAME relative to QUILT-ROOT."
-  (let ((rlen (length quilt-root))
-        (flen (length file-name)))
+  (let* ((true-path (file-truename file-name))
+         (rlen (length quilt-root))
+         (flen (length true-path)))
     ;; Sanity check.  This function should only be called with a
     ;; FILE-NAME that begins with QUILT-ROOT, but it's a good idea to
     ;; verify that assumption.
     (when (or (> rlen flen)
-              (not (string-equal (substring file-name 0 rlen) quilt-root)))
+              (not (string-equal (substring true-path 0 rlen) quilt-root)))
       (error "file-name %s is not in quilt-root %s"
-             file-name quilt-root))
-    (substring file-name rlen)))
+             true-path quilt-root))
+    (substring true-path rlen)))
 
 (defun quiltless-find-root (file-name)
   "Returns the root quilt subdirectory containing FILE-NAME, or `nil'
 if no such directory exists."
   (when file-name
-    (let* ((dir (file-name-directory file-name))
+    (let* ((dir (file-truename (file-name-directory file-name)))
 	   (cached-dir (gethash dir quilt-dir-cache t)))
       (if (not (eq cached-dir t)) cached-dir
 	(let ((quilt-dir
 	       (if (file-accessible-directory-p
 		    (concat dir quilt-patch-control-dir-name))
-		   dir
+		   (file-truename dir)
 		 (let ((new-file-name (directory-file-name dir)))
 		   (when (not (string-equal file-name new-file-name))
 		     (quiltless-find-root new-file-name))))))

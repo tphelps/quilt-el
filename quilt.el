@@ -26,40 +26,40 @@ control directory.")
 (make-variable-buffer-local 'quilt-patch-name)
 
 (defvar quilt-header-mode-map (make-keymap))
-(define-key quilt-header-mode-map "\C-c\C-c" 'quilt-header-commit)
+(define-key quilt-header-mode-map "\C-c\C-c" #'quilt-header-commit)
 
 (defvar quilt-mode-map
   (let ((keymap (make-sparse-keymap)))
-    (define-key keymap "\C-c.+" 'quilt-next)
-    (define-key keymap "\C-c.-" 'quilt-previous)
-    (define-key keymap "\C-c./" 'quilt-root)
-    (define-key keymap "\C-c.?" 'quilt-help)
-    (define-key keymap "\C-c.A" 'quilt-applied)
-    (define-key keymap "\C-c.a" 'quilt-add)
-    (define-key keymap "\C-c.D" 'quilt-delete)
-    (define-key keymap "\C-c.d" 'quilt-diff)
-    (define-key keymap "\C-c.E" 'quilt-edit-patch)
-    (define-key keymap "\C-c.e" 'quilt-ediff)
-    (define-key keymap "\C-c.F" 'quilt-files)
-    (define-key keymap "\C-c.f" 'quilt-find-file)
-    (define-key keymap "\C-c.g" 'quilt-goto)
-    (define-key keymap "\C-c.H" 'quilt-edit-header)
-    (define-key keymap "\C-c.h" 'quilt-header)
-    (define-key keymap "\C-c.i" 'quilt-import)
-    (define-key keymap "\C-c.m" 'quilt-patches)
-    (define-key keymap "\C-c.n" 'quilt-new)
-    (define-key keymap "\C-c.O" 'quilt-pop-all)
-    (define-key keymap "\C-c.\M-o" 'quilt-force-pop)
-    (define-key keymap "\C-c.o" 'quilt-pop)
-    (define-key keymap "\C-c.\M-p" 'quilt-force-push)
-    (define-key keymap "\C-c.P" 'quilt-push-all)
-    (define-key keymap "\C-c.p" 'quilt-push)
-    (define-key keymap "\C-c.R" 'quilt-remove)
-    (define-key keymap "\C-c.r" 'quilt-refresh)
-    (define-key keymap "\C-c.S" 'quilt-edit-series)
-    (define-key keymap "\C-c.s" 'quilt-series)
-    (define-key keymap "\C-c.t" 'quilt-top)
-    (define-key keymap "\C-c.u" 'quilt-unapplied)
+    (define-key keymap "\C-c.+" #'quilt-next)
+    (define-key keymap "\C-c.-" #'quilt-previous)
+    (define-key keymap "\C-c./" #'quilt-root)
+    (define-key keymap "\C-c.?" #'quilt-help)
+    (define-key keymap "\C-c.A" #'quilt-applied)
+    (define-key keymap "\C-c.a" #'quilt-add)
+    (define-key keymap "\C-c.D" #'quilt-delete)
+    (define-key keymap "\C-c.d" #'quilt-diff)
+    (define-key keymap "\C-c.E" #'quilt-edit-patch)
+    (define-key keymap "\C-c.e" #'quilt-ediff)
+    (define-key keymap "\C-c.F" #'quilt-files)
+    (define-key keymap "\C-c.f" #'quilt-find-file)
+    (define-key keymap "\C-c.g" #'quilt-goto)
+    (define-key keymap "\C-c.H" #'quilt-edit-header)
+    (define-key keymap "\C-c.h" #'quilt-header)
+    (define-key keymap "\C-c.i" #'quilt-import)
+    (define-key keymap "\C-c.m" #'quilt-patches)
+    (define-key keymap "\C-c.n" #'quilt-new)
+    (define-key keymap "\C-c.O" #'quilt-pop-all)
+    (define-key keymap "\C-c.\M-o" #'quilt-force-pop)
+    (define-key keymap "\C-c.o" #'quilt-pop)
+    (define-key keymap "\C-c.\M-p" #'quilt-force-push)
+    (define-key keymap "\C-c.P" #'quilt-push-all)
+    (define-key keymap "\C-c.p" #'quilt-push)
+    (define-key keymap "\C-c.R" #'quilt-remove)
+    (define-key keymap "\C-c.r" #'quilt-refresh)
+    (define-key keymap "\C-c.S" #'quilt-edit-series)
+    (define-key keymap "\C-c.s" #'quilt-series)
+    (define-key keymap "\C-c.t" #'quilt-top)
+    (define-key keymap "\C-c.u" #'quilt-unapplied)
     keymap)
   "Keymap used in quilt-mode minor mode")
 
@@ -316,7 +316,7 @@ output of the command is written to BUFFER-OR-NAME."
   "Executes a quilt command at the top of the current buffer's quilt
 tree.  ARGS is a list of command-line arguments to pass to quilt.  The
 output of the command is written to a buffer named \"*quilt*\""
-  (apply 'quilt-cmd-in-buffer "*quilt*" args))
+  (apply #'quilt-cmd-in-buffer "*quilt*" args))
 
 (defun quilt-cmd-to-string (&rest args)
   "Execute a quilt command at the top of the current buffer's quilt
@@ -334,7 +334,7 @@ operation fails then an error is reported."
 (defun quilt-cmd-to-list (&rest args)
   "Execute a quilt command at the top of the current buffer's quilt
 tree and return the output as a list of strings."
-  (split-string (apply 'quilt-cmd-to-string args) "\n" t))
+  (split-string (apply #'quilt-cmd-to-string args) "\n" t))
 
 (defun quilt-applied-list ()
   "Returns the list of currently applied patches from the quilt patch
@@ -404,7 +404,7 @@ tree in ROOT."
   "Revert all buffers under quilt control which aren't modified.  As a
 side-effect, this will update the read-only flag for each of those
 buffers."
-  (mapc 'quilt-revert-buffer (buffer-list)))
+  (mapc #'quilt-revert-buffer (buffer-list)))
 
 (defun quilt-remove-sorted-dups (sorted-list sorted-list-to-remove)
   "Returns a copy of SORTED-LIST, a sorted list of strings,
@@ -427,8 +427,8 @@ of strings.  Both lists should be sorted using STRING-LESSP."
 (defun quilt-remove-dups (list-a list-b)
   "Returns a copy of LIST-A, a list of strings, less any items that
 appear in LIST-B."
-  (quilt-remove-sorted-dups (sort list-a 'string-lessp)
-			    (sort list-b 'string-lessp)))
+  (quilt-remove-sorted-dups (sort list-a #'string-lessp)
+                            (sort list-b #'string-lessp)))
 
 (defun quilt-do-push (args check-all)
   "Push the current patch for the quilt working area associated
@@ -440,7 +440,7 @@ newly-pushed patch are checked."
   (let* ((root (quilt-buffer-root))
 	(old-files (and (quiltless-any-applied-p root) (quilt-file-list))))
     (quilt-save)
-    (apply 'quilt-cmd "push" args)
+    (apply #'quilt-cmd "push" args)
     (let ((new-files (and (quiltless-any-applied-p root)
 			  (quilt-file-list check-all))))
     (quilt-revert-files root new-files)
@@ -481,7 +481,7 @@ Otherwise only files in the current patch are checked."
   (let ((root (quilt-buffer-root))
 	(old-files (quilt-file-list check-all)))
     (quilt-save)
-    (apply 'quilt-cmd "pop" args)
+    (apply #'quilt-cmd "pop" args)
     (let ((new-files (and (quiltless-any-applied-p root) (quilt-file-list))))
       ;; Revert the files affected by the patch(es) we just popped.
       (quilt-revert-files root old-files)
@@ -873,15 +873,21 @@ turn global quilt mode on if and only if ARG is positive.  See
   (if global-quilt-mode
       (progn
         (add-hook 'after-change-major-mode-hook
-		  'global-quilt-mode-enable-in-buffers)
-        (add-hook 'find-file-hook 'global-quilt-mode-check-buffers)
-        (add-hook 'after-revert-hook 'global-quilt-mode-check-buffers)
-        (add-hook 'change-major-mode-hook 'global-quilt-mode-check-later))
+                  #'global-quilt-mode-enable-in-buffers)
+        (add-hook 'find-file-hook
+                  #'global-quilt-mode-check-buffers)
+        (add-hook 'after-revert-hook
+                  #'global-quilt-mode-check-buffers)
+        (add-hook 'change-major-mode-hook
+                  #'global-quilt-mode-check-later))
     (remove-hook 'after-change-major-mode-hook
-		 'global-quilt-mode-enable-in-buffers)
-    (remove-hook 'find-file-hook 'global-quilt-mode-check-buffers)
-    (remove-hook 'after-revert-hook 'global-quilt-mode-check-later)
-    (remove-hook 'change-major-mode-hook 'global-quilt-mode-enable-in-buffers))
+                 #'global-quilt-mode-enable-in-buffers)
+    (remove-hook 'find-file-hook
+                 #'global-quilt-mode-check-buffers)
+    (remove-hook 'after-revert-hook
+                 #'global-quilt-mode-check-later)
+    (remove-hook 'change-major-mode-hook
+                 #'global-quilt-mode-enable-in-buffers))
 
   ;; Enable/disable quilt-mode in each buffer.
   (dolist (buffer (buffer-list))

@@ -188,8 +188,9 @@ determine the quilt root.  Does not invoke quilt."
       (if (= (process-file
               "tail" nil t nil "-n" "1"
               (concat (file-name-as-directory quilt-patch-control-dir-name)
-                      quilt-applied-patches-file-name)) 0)
-          (buffer-substring (point-min) (- (point-max) 1))
+                      quilt-applied-patches-file-name))
+             0)
+          (buffer-substring (point-min) (1- (point-max)))
         (error "Failed to read applied patches file: %s"
                (buffer-substring (point-min) (point-max)))))))
 
@@ -206,7 +207,7 @@ determine the quilt root.  Does not invoke quilt."
               "cat" nil t nil
               (concat (file-name-as-directory quilt-patch-control-dir-name)
                       quilt-applied-patches-file-name)) 0)
-          (split-string (buffer-substring (point-min) (- (point-max) 1)))
+          (split-string (buffer-substring (point-min) (1- (point-max))))
         (error "Failed to read applied patches file: %s"
                (buffer-substring (point-min) (point-max)))))))
 

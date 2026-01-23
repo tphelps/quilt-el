@@ -587,47 +587,42 @@ Otherwise prints the changes in the topmost patch."
 
 (defvar quilt-ediff-tmp-buffer nil)
 
-(defun quilt-ediff (&optional _arg)
+(defun quilt-ediff ()
   "Compare the current buffer with and without the current patch.
 Invokes ediff to compare the current buffer's file before and after the
 current patch."
-  (interactive "P")
+  (interactive)
   (let ((quilt-root (quiltless-find-root buffer-file-name)))
-    (cond ((null buffer-file-name)
-           (error "Buffer not visiting a file: %s" (current-buffer)))
-          ((null quilt-root)
-           (error "File not under quilt control: %s" buffer-file-name))
-          ((not (quiltless-any-applied-p quilt-root))
-           (error "No patches in series."))
-          (t
-           (let ((quilt-path (quiltless-relative-path quilt-root
-                                                      buffer-file-name)))
-             (when (quiltless-any-applied-p quilt-root)
-               (quilt-save)
-               (let* ((patch-name (quiltless-top-patch))
-                      (file-name
-                       (quiltless-pc-path quilt-root patch-name quilt-path))
-                      (quilt-ediff-tmp-buffer
-                       (get-buffer-create (format " *Original %s*"
-                                                  quilt-path))))
-                 (if arg
-                     (error "Not yet implemented.")
-                   (save-excursion
-                     (set-buffer-major-mode quilt-ediff-tmp-buffer)
-                     (set-buffer quilt-ediff-tmp-buffer)
-                     (setq buffer-read-only nil)
-                     (erase-buffer)
-                     (insert-file-contents file-name)
-                     (setq buffer-file-name file-name)
-                     (set-buffer-modified-p nil)
-                     (hack-local-variables t)
-                     (set-auto-mode)
-                     (setq buffer-read-only t)
-                     (run-hooks 'find-file-hooks)
-                     (setq buffer-file-name nil))
-                   (ediff-buffers quilt-ediff-tmp-buffer (current-buffer)
-                                  '(quilt-ediff-startup-hook)
-                                  'quilt-revisions)))))))))
+    (when (null buffer-file-name)
+      (error "Buffer not visiting a file: %s" (current-buffer)))
+    (when (null quilt-root)
+      (error "File not under quilt control: %s" buffer-file-name))
+    (unless (quiltless-any-applied-p quilt-root)
+      (error "No patches in series"))
+    (let ((quilt-path (quiltless-relative-path quilt-root buffer-file-name)))
+      (unless (quiltless-any-applied-p quilt-root)
+        (error "No patch applied"))
+      (quilt-save)
+      (let* ((patch-name (quiltless-top-patch))
+             (file-name (quiltless-pc-path quilt-root patch-name quilt-path))
+             (quilt-ediff-tmp-buffer
+              (get-buffer-create (format " *Original %s*" quilt-path))))
+        (save-excursion
+          (set-buffer-major-mode quilt-ediff-tmp-buffer)
+          (set-buffer quilt-ediff-tmp-buffer)
+          (setq buffer-read-only nil)
+          (erase-buffer)
+          (insert-file-contents file-name)
+          (setq buffer-file-name file-name)
+          (set-buffer-modified-p nil)
+          (hack-local-variables t)
+          (set-auto-mode)
+          (setq buffer-read-only t)
+          (run-hooks 'find-file-hooks)
+          (setq buffer-file-name nil))
+        (ediff-buffers quilt-ediff-tmp-buffer (current-buffer)
+                       '(quilt-ediff-startup-hook)
+                       'quilt-revisions)))))
 
 (defun quilt-ediff-startup-hook ()
   "Hook to invoke when running ediff on a quilt buffer.

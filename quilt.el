@@ -284,30 +284,34 @@ files are also considered not to be under quilt management."
            (not (string-match (concat "^" (quiltless-pc-dir quilt-root))
                               buffer-file-name))))))
 
-(defun quilt-cmd-in-buffer (buffer-or-name &rest args)
-  "Executes a quilt command in the current buffer's default directory.
-ARGS is the list of command-line arguments to pass to quilt.  The
-output of the command is written to BUFFER-OR-NAME."
-  (let ((dir default-directory)
-        (res nil)
-        (pos nil))
+(defun quilt-cmd-ext (buffer-or-name dir &rest args)
+  "Execute a quilt command using DIR as the current directory.
+ARGS is the list of command-line arguments to pass to quilt.  The output
+of the command is written to BUFFER-OR-NAME.  Returns the exist code of
+the subprocess.  If BUFFER-OR-NAME is NIL then the default name
+`*quilt*' is ued.  If DIR is NIL then `default-directory' is used.
+
+If the output is a single line, then it is displayed in the minibuffer.
+Otherwise BUFFER-OR-NAME is in a window."
+  (unless buffer-or-name
+    (setq buffer-or-name "*quilt*"))
+  (unless dir
+    (setq dir default-directory))
+  (let (res pos)
     (with-current-buffer (get-buffer-create buffer-or-name)
-      (and dir (cd dir))
+      (when dir (cd dir))
       (erase-buffer)
       (setq res (apply 'process-file "quilt" nil t nil args))
-      ;; Make sure the buffer ends with exactly one linefeed.
       (quilt-canonicalize-linefeeds)
-      ;; If the command produced no more than one line of output then
-      ;; display it in the minibuffer.
       (goto-char (point-min))
       (setq pos (search-forward "\n"))
       (if (= pos (point-max))
           (let ((window (get-buffer-window (current-buffer))))
             (when window (delete-window window))
-            (if (= (point-min) (- pos 1))
+            (if (= (point-min) (1- pos))
                 (message "quilt: no output")
               (message "quilt %s: %s" (car args)
-                       (buffer-substring (point-min) (- pos 1)))))
+                       (buffer-substring (point-min) (1- pos)))))
         (goto-char (point-min))
         (display-buffer (current-buffer))
         res))))
@@ -316,7 +320,7 @@ output of the command is written to BUFFER-OR-NAME."
   "Execute a quilt command.
 Invokes `quilt-cmd-ext' with default buffer and directory.
 ARGS is a list of command-line arguments to pass quilt."
-  (apply #'quilt-cmd-in-buffer "*quilt*" args))
+  (apply #'quilt-cmd-ext nil nil args))
 
 (defun quilt-cmd-to-string (&rest args)
   "Execute a quilt command and return the output as a string.
@@ -580,8 +584,8 @@ Otherwise prints the changes in the topmost patch."
   (interactive "P")
   (quilt-save)
   (if arg
-      (quilt-cmd-in-buffer "*quilt-diff*" "diff" "-z")
-    (quilt-cmd-in-buffer "*quilt-diff*" "diff")))
+      (quilt-cmd-ext "*quilt-diff*" nil "diff" "-z")
+    (quilt-cmd-ext "*quilt-diff*" nil "diff")))
 
 (defvar quilt-ediff-tmp-buffer nil)
 
@@ -782,8 +786,8 @@ Prompts for PATCH-NAME: the name of the patch to create."
    (list (quilt-complete-list "Header of patch: " (quilt-patch-list)
                               (quiltless-top-patch))))
   (when (not (string-equal patch-name ""))
-    (quilt-cmd-in-buffer (format "*show-quilt-header: %s*" patch-name)
-                         "header" patch-name)))
+    (quilt-cmd-ext (format "*show-quilt-header: %s*" patch-name) nil
+                   "header" patch-name)))
 
 (defun quilt-delete (patch-name)
   "Delete PATCH-NAME from the series file."
@@ -798,7 +802,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
       (let ((old-files (quilt-file-list))
             (new-files nil))
         ;; Delete the patch.
-        (quilt-cmd "delete" patch-name)
+        (quilt-cmd-ext nil root "delete" patch-name)
         (setq new-files (and (quiltless-any-applied-p root)
                              (quilt-file-list)))
         ;; Revert the affected buffers.

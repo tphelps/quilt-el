@@ -522,7 +522,7 @@ just one."
   "Push or pop until PATCH-NAME is the current quilt patch."
   (interactive
    (list (quilt-complete-list "Go to patch: " (quilt-patch-list) "")))
-  (unless (string-equal patch-name "")
+  (unless (string-empty-p patch-name)
     (let ((root (quilt-buffer-root)))
       (quilt-save)
       (quilt-cmd
@@ -554,7 +554,7 @@ as completions."
   (interactive
    (let ((file-list (quilt-file-list)))
      (list (quilt-complete-list "Find file: " file-list))))
-  (unless (string-equal file-name "")
+  (unless (string-empty-p file-name)
     (let ((root (quilt-buffer-root)))
       (find-file (concat root file-name)))))
 
@@ -666,7 +666,7 @@ cached a stale value.  See also `quilt-clear-cache'."
   "Create a new patch.
 Prompts for PATCH-NAME: the name of the patch to create."
   (interactive "sNew patch name: ")
-  (unless (string-equal patch-name "")
+  (unless (string-empty-p patch-name)
     (let ((root (quiltless-find-root default-directory)))
       (quilt-save)
       ;; Get the list of files which are part of the current patch.
@@ -765,7 +765,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
 (defun quilt-rename (new-patch-name)
   "Rename the topmost quilt patch to NEW-PATCH-NAME."
   (interactive "sNew name for patch: ")
-  (unless (string-equal new-patch-name "")
+  (unless (string-empty-p new-patch-name)
     (let ((quilt-root (quiltless-find-root default-directory)))
       (when (null quilt-root)
         (error "File not under quilt control: %s" buffer-file-name))
@@ -778,7 +778,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
   (interactive
    (list (quilt-complete-list "Header of patch: " (quilt-patch-list)
                               (quiltless-top-patch))))
-  (unless (string-equal patch-name "")
+  (unless (string-empty-p patch-name)
     (quilt-cmd-ext (format "*show-quilt-header: %s*" patch-name) nil
                    "header" patch-name)))
 
@@ -787,7 +787,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
   (interactive
    (list (quilt-complete-list "Delete patch: " (quilt-patch-list)
                               (quiltless-top-patch))))
-  (when (and (not (string-equal patch-name ""))
+  (when (and (not (string-empty-p patch-name))
              (y-or-n-p (format "Really delete %s?" patch-name)))
     (let ((root (quilt-buffer-root)))
       (quilt-save)
@@ -820,7 +820,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
   (interactive
    (list (quilt-complete-list "Edit header: " (quilt-patch-list)
                               (quiltless-top-patch))))
-  (unless (string-equal patch-name "")
+  (unless (string-empty-p patch-name)
     (let ((buffer (get-buffer-create
                    (format "*edit-quilt-header: %s*" patch-name))))
       (switch-to-buffer-other-window buffer)

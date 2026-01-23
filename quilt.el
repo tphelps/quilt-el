@@ -176,8 +176,8 @@ associated with QUILT-ROOT is applied."
 Locates the topmost patch applied in QUILT-ROOT.  If QUILT-ROOT is
 not supplied then the current buffer's default directory is used to
 determine the quilt root.  Does not invoke quilt."
-  (if (not quilt-root)
-      (setq quilt-root (quiltless-find-root default-directory)))
+  (unless quilt-root
+    (setq quilt-root (quiltless-find-root default-directory)))
   (when quilt-root
     (with-current-buffer (get-buffer-create " *quilt-output*")
       ;; Change directory to the quilt root to be confident that we have one.
@@ -459,7 +459,7 @@ patch are reverted."
 Push the next patch or patches.  If ARG is non-nil then push that many
 patches; otherwise push just one."
   (interactive "p")
-  (let ((args (when (not (or (null arg) (= arg 1)))
+  (let ((args (unless (or (null arg) (= arg 1))
                 (list (number-to-string arg)))))
     (quilt-do-push args args)))
 
@@ -468,16 +468,14 @@ patches; otherwise push just one."
 Push the next patch in the series even if there are conflicts.  If ARG
 is non-nil then force-push that many patches."
   (interactive "p")
-  (let ((args (cons "-f" (when (not (or (null arg) (= arg 1)))
+  (let ((args (cons "-f" (unless (or (null arg) (= arg 1))
                            (list (number-to-string arg))))))
     (quilt-do-push args args)))
-
 
 (defun quilt-push-all ()
   "Push all remaining patches."
   (interactive)
   (quilt-do-push '("-a") t))
-
 
 (defun quilt-do-pop (args check-all)
   "Pop the current patch.
@@ -502,7 +500,7 @@ otherwise only files in the popped patch are reverted."
   "Pop the current quilt patch or patches.
 If ARG is non-nil then pop that many patches; otherwise pop just one."
   (interactive "p")
-  (let ((args (when (not (or (null arg) (= arg 1)))
+  (let ((args (unless (or (null arg) (= arg 1))
                 (list (number-to-string arg)))))
     (quilt-do-pop args args)))
 
@@ -511,7 +509,7 @@ If ARG is non-nil then pop that many patches; otherwise pop just one."
 If ARG is non-nil then force-pop that many patches; otherwise force-pop
 just one."
   (interactive "p")
-  (let ((args (cons "-f" (when (not (or (null arg) (= arg 1)))
+  (let ((args (cons "-f" (unless (or (null arg) (= arg 1))
                            (list (number-to-string arg))))))
     (quilt-do-pop args args)))
 
@@ -520,12 +518,11 @@ just one."
   (interactive)
   (quilt-do-pop '("-a") t))
 
-
 (defun quilt-goto (patch-name)
   "Push or pop until PATCH-NAME is the current quilt patch."
   (interactive
    (list (quilt-complete-list "Go to patch: " (quilt-patch-list) "")))
-  (when (not (string-equal patch-name ""))
+  (unless (string-equal patch-name "")
     (let ((root (quilt-buffer-root)))
       (quilt-save)
       (quilt-cmd
@@ -557,7 +554,7 @@ as completions."
   (interactive
    (let ((file-list (quilt-file-list)))
      (list (quilt-complete-list "Find file: " file-list))))
-  (when (not (string-equal file-name ""))
+  (unless (string-equal file-name "")
     (let ((root (quilt-buffer-root)))
       (find-file (concat root file-name)))))
 
@@ -571,8 +568,8 @@ as completions."
 Prompts the user for FILE-NAME, the patch file to imort, and PATCH-NAME,
 the name to give it within quilt."
   (interactive "fPatch file to import: \nsImported patch name: ")
-  (if (not patch-name)
-      (error "No patch name supplied"))
+  (unless patch-name
+    (error "No patch name supplied"))
   (quilt-cmd "import" "-p" patch-name
              (if file-name file-name patch-name)))
 
@@ -669,21 +666,21 @@ cached a stale value.  See also `quilt-clear-cache'."
   "Create a new patch.
 Prompts for PATCH-NAME: the name of the patch to create."
   (interactive "sNew patch name: ")
-  (if (not (string-equal patch-name ""))
-      (let ((root (quiltless-find-root default-directory)))
-        (quilt-save)
-        ;; Get the list of files which are part of the current patch.
-        (let ((old-files
-               (and root (quiltless-any-applied-p root) (quilt-file-list))))
-          ;; Get quilt to make a new patch for us.
-          (quilt-cmd "new" patch-name)
-          ;; Update the read-only status of the old files.
-          (quilt-update-unmodified-files root old-files))
-        ;; If there was no quilt root before then we've probably
-        ;; created a patches directory.  Clear the cache since we've
-        ;; probably just invalidated it.
-        (if (null root)
-            (quilt-clear-cache)))))
+  (unless (string-equal patch-name "")
+    (let ((root (quiltless-find-root default-directory)))
+      (quilt-save)
+      ;; Get the list of files which are part of the current patch.
+      (let ((old-files
+             (and root (quiltless-any-applied-p root) (quilt-file-list))))
+        ;; Get quilt to make a new patch for us.
+        (quilt-cmd "new" patch-name)
+        ;; Update the read-only status of the old files.
+        (quilt-update-unmodified-files root old-files))
+      ;; If there was no quilt root before then we've probably
+      ;; created a patches directory.  Clear the cache since we've
+      ;; probably just invalidated it.
+      (when (null root)
+        (quilt-clear-cache)))))
 
 (defun quilt-applied ()
   "Display the list of patches currently applied in the current quilt area."
@@ -695,15 +692,14 @@ Prompts for PATCH-NAME: the name of the patch to create."
   (interactive "bBuffer to add: ")
   (with-current-buffer buffer
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
-      (cond ((null buffer-file-name)
-             (error "Buffer not visiting a file: %s" (current-buffer)))
-            ((null quilt-root)
-             (error "File not under quilt control: %s" buffer-file-name))
-            ((not (quiltless-any-applied-p quilt-root))
-             (error "No patches applied."))
-            (t
-             (quilt-cmd "add" (file-name-nondirectory buffer-file-name))
-             (quilt-revert-buffer (current-buffer)))))))
+      (when (null buffer-file-name)
+        (error "Buffer not visiting a file: %s" (current-buffer)))
+      (when (null quilt-root)
+        (error "File not under quilt control: %s" buffer-file-name))
+      (unless (quiltless-any-applied-p quilt-root)
+        (error "No patches applied"))
+      (quilt-cmd "add" (file-name-nondirectory buffer-file-name))
+      (quilt-revert-buffer (current-buffer)))))
 
 (defun quilt-edit-patch ()
   "Edit the current quilt patch."
@@ -713,23 +709,22 @@ Prompts for PATCH-NAME: the name of the patch to create."
           (format "%s%s/%s" root quilt-patches-directory
                   (quiltless-top-patch))))
     (quilt-save)
-    (if (not (file-exists-p patch-file-name))
-        (error "Patch does not yet exist: %s" patch-file-name)
-      (find-file patch-file-name)
-      (message "Current buffer: %S" (current-buffer))
-      (setq buffer-read-only nil))))
+    (unless (file-exists-p patch-file-name)
+      (error "Patch does not yet exist: %s" patch-file-name))
+    (find-file patch-file-name)
+    (message "Current buffer: %S" (current-buffer))
+    (setq buffer-read-only nil)))
 
 (defun quilt-patches ()
   "Report the patches affecting the current buffer's file."
   (interactive)
   (save-excursion
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
-      (cond ((null buffer-file-name)
-             (error "Buffer not visiting a file: %s" (current-buffer)))
-            ((null quilt-root)
-             (error "File not under quilt control: %s" buffer-file-name))
-            (t (quilt-cmd "patches"
-                          (file-name-nondirectory buffer-file-name)))))))
+      (when (null buffer-file-name)
+        (error "Buffer not visiting a file: %s" (current-buffer)))
+      (when (null quilt-root)
+        (error "File not under quilt control: %s" buffer-file-name))
+      (quilt-cmd "patches" (file-name-nondirectory buffer-file-name)))))
 
 (defun quilt-unapplied ()
   "Display the list of unapplied patches."
@@ -747,45 +742,43 @@ Prompts for PATCH-NAME: the name of the patch to create."
   (interactive "bBuffer to remove: ")
   (with-current-buffer buffer
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
-      (cond ((null buffer-file-name)
-             (error "Buffer not visiting a file: %s" (current-buffer)))
-            ((null quilt-root)
-             (error "File not under quilt control: %s" buffer-file-name))
-            ((not (quiltless-any-applied-p quilt-root))
-             (error "No patches in series."))
-            (t
-             (let ((file-name (file-name-nondirectory buffer-file-name)))
-               (when (y-or-n-p (format "Really remove %s? "
-                                       (current-buffer)))
-                 (quilt-cmd "remove" file-name)
-                 (quilt-revert-buffer (current-buffer)))))))))
+      (when (null buffer-file-name)
+        (error "Buffer not visiting a file: %s" (current-buffer)))
+      (when (null quilt-root)
+        (error "File not under quilt control: %s" buffer-file-name))
+      (unless (quiltless-any-applied-p quilt-root)
+        (error "No patches in series"))
+      (let ((file-name (file-name-nondirectory buffer-file-name)))
+        (when (y-or-n-p (format "Really remove %s? " (current-buffer)))
+          (quilt-cmd "remove" file-name)
+          (quilt-revert-buffer (current-buffer)))))))
 
 (defun quilt-edit-series ()
   "Edit the patch series file."
   (interactive)
   (let ((root (quilt-buffer-root)))
     (let ((series-path (format "%s%s/series" root quilt-patches-directory)))
-      (if (not (file-exists-p series-path))
-          (error "Patch series file not found: %s" series-path)
-        (find-file series-path)))))
+      (unless (file-exists-p series-path)
+        (error "Patch series file not found: %s" series-path))
+      (find-file series-path))))
 
 (defun quilt-rename (new-patch-name)
   "Rename the topmost quilt patch to NEW-PATCH-NAME."
   (interactive "sNew name for patch: ")
-  (when (not (string-equal new-patch-name ""))
+  (unless (string-equal new-patch-name "")
     (let ((quilt-root (quiltless-find-root default-directory)))
-      (cond ((null quilt-root)
-             (error "File not under quilt control: %s" buffer-file-name))
-            ((not (quiltless-any-applied-p quilt-root))
-             (error "No current patch."))
-            (t (quilt-cmd "rename" new-patch-name))))))
+      (when (null quilt-root)
+        (error "File not under quilt control: %s" buffer-file-name))
+      (unless (quiltless-any-applied-p quilt-root)
+        (error "No current patch"))
+      (quilt-cmd "rename" new-patch-name))))
 
 (defun quilt-header (patch-name)
   "Display the header of PATCH-NAME."
   (interactive
    (list (quilt-complete-list "Header of patch: " (quilt-patch-list)
                               (quiltless-top-patch))))
-  (when (not (string-equal patch-name ""))
+  (unless (string-equal patch-name "")
     (quilt-cmd-ext (format "*show-quilt-header: %s*" patch-name) nil
                    "header" patch-name)))
 
@@ -813,8 +806,8 @@ Prompts for PATCH-NAME: the name of the patch to create."
 (defun quilt-header-commit ()
   "Commit a change to the patch header."
   (interactive)
-  (when (not quilt-patch-name)
-    (error "Buffer is not editing a quilt patch header."))
+  (unless quilt-patch-name
+    (error "Buffer is not editing a quilt patch header"))
   (quilt-canonicalize-linefeeds)
   (shell-command-on-region
    (point-min) (point-max)
@@ -827,7 +820,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
   (interactive
    (list (quilt-complete-list "Edit header: " (quilt-patch-list)
                               (quiltless-top-patch))))
-  (when (not (string-equal patch-name ""))
+  (unless (string-equal patch-name "")
     (let ((buffer (get-buffer-create
                    (format "*edit-quilt-header: %s*" patch-name))))
       (switch-to-buffer-other-window buffer)

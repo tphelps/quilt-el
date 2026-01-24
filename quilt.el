@@ -108,15 +108,15 @@ s  show series,       S  edit series,       i  import patch,
 
 ;;; Note: Users of tramp may visit files on systems that don't have
 ;;; quilt installed.  This minor mode may, however, be automatically
-;;; enabled for buffers visiting such files, causing emacs to invoke
-;;; try to enable quilt-mode in the post-command-hook.  If that
-;;; function were to try to invoke the quilt executable then errors
-;;; would occur each time the user attempted to do anything, making it
-;;; very hard to recover from the error.  To avoid this situation, we
-;;; define a set of functions with a prefix of "quiltless" rather than
-;;; "quilt" that are guaranteed not to invoke quilt.  To ensure that
-;;; this remains true, "quiltless" functions should never invoke
-;;; "quilt" functions or invoke quilt directly.
+;;; enabled for buffers visiting such files, causing Emacs to try to
+;;; enable quilt-mode in the post-command-hook.  If that function were
+;;; to try to invoke the quilt executable then errors would occur each
+;;; time the user attempted to do anything, making it very hard to
+;;; recover from the error.  To avoid this situation, we define a set
+;;; of functions with a prefix of "quiltless" rather than "quilt" that
+;;; are guaranteed not to invoke quilt.  To ensure this remains true,
+;;; "quiltless" functions should never invoke "quilt" functions or
+;;; invoke quilt directly.
 
 (defun quiltless-pc-dir (quilt-root)
   "Return the path to the .pc directory associated with QUILT-ROOT."
@@ -146,13 +146,12 @@ associated with QUILT-ROOT is applied."
   (let* ((true-path (file-truename file-name))
          (rlen (length quilt-root))
          (flen (length true-path)))
-    ;; Sanity check.  This function should only be called with a
+    ;; Sanity check: this function should only be called with a
     ;; FILE-NAME that begins with QUILT-ROOT, but it's a good idea to
     ;; verify that assumption.
     (when (or (> rlen flen)
               (not (string-equal (substring true-path 0 rlen) quilt-root)))
-      (error "file-name %s is not in quilt-root %s"
-             true-path quilt-root))
+      (error "File name %s is not in quilt-root %s" true-path quilt-root))
     (substring true-path rlen)))
 
 (defun quiltless-find-root (file-name)
@@ -180,11 +179,8 @@ determine the quilt root.  Does not invoke quilt."
     (setq quilt-root (quiltless-find-root default-directory)))
   (when quilt-root
     (with-current-buffer (get-buffer-create " *quilt-output*")
-      ;; Change directory to the quilt root to be confident that we have one.
       (cd quilt-root)
       (erase-buffer)
-      ;; Use tail here instead of quilt so that quilt-mode can execute
-      ;; without error even if quilt isn't installed.
       (if (= (process-file
               "tail" nil t nil "-n" "1"
               (concat (file-name-as-directory quilt-patch-control-dir-name)
@@ -198,11 +194,8 @@ determine the quilt root.  Does not invoke quilt."
   "Return the list of applied patches under QUILT-ROOT."
   (when quilt-root
     (with-current-buffer (get-buffer-create " *quilt-output*")
-      ;; Change directory to the quilt root to be confident we have one.
       (cd quilt-root)
       (erase-buffer)
-      ;; Use cat here instead of quilt so that quilt-mode can execute
-      ;; without error even if quilt isn't installed.
       (if (= (process-file
               "cat" nil t nil
               (concat (file-name-as-directory quilt-patch-control-dir-name)
@@ -489,10 +482,7 @@ otherwise only files in the popped patch are reverted."
     (quilt-save)
     (apply #'quilt-cmd "pop" args)
     (let ((new-files (and (quiltless-any-applied-p root) (quilt-file-list))))
-      ;; Revert the files affected by the patch(es) we just popped.
       (quilt-revert-files root old-files)
-      ;; Update the read-only status of those in the new current patch
-      ;; that weren't reverted.
       (quilt-update-unmodified-files
        root
        (quilt-remove-dups new-files old-files)))))
@@ -665,16 +655,11 @@ Prompts for PATCH-NAME: the name of the patch to create."
   (unless (string-empty-p patch-name)
     (let ((root (quiltless-find-root default-directory)))
       (quilt-save)
-      ;; Get the list of files which are part of the current patch.
-      (let ((old-files
-             (and root (quiltless-any-applied-p root) (quilt-file-list))))
-        ;; Get quilt to make a new patch for us.
+      (let ((old-files (and root
+                            (quiltless-any-applied-p root)
+                            (quilt-file-list))))
         (quilt-cmd "new" patch-name)
-        ;; Update the read-only status of the old files.
         (quilt-update-unmodified-files root old-files))
-      ;; If there was no quilt root before then we've probably
-      ;; created a patches directory.  Clear the cache since we've
-      ;; probably just invalidated it.
       (when (null root)
         (quilt-clear-cache)))))
 
@@ -787,17 +772,14 @@ Prompts for PATCH-NAME: the name of the patch to create."
              (y-or-n-p (format "Really delete %s?" patch-name)))
     (let ((root (quilt-buffer-root)))
       (quilt-save)
-      ;; Get the list of files which are part of the current patch.
       (let ((old-files (quilt-file-list))
             (new-files nil))
-        ;; Delete the patch.
         (quilt-cmd-ext nil root "delete" patch-name)
-        (setq new-files (and (quiltless-any-applied-p root)
-                             (quilt-file-list)))
-        ;; Revert the affected buffers.
+        (setq new-files (and (quiltless-any-applied-p root) (quilt-file-list)))
         (quilt-revert-files root old-files)
         (quilt-update-unmodified-files
-         root (quilt-remove-dups new-files old-files))))))
+         root
+         (quilt-remove-dups new-files old-files))))))
 
 (defun quilt-header-commit ()
   "Commit a change to the patch header."
@@ -810,7 +792,6 @@ Prompts for PATCH-NAME: the name of the patch to create."
    (format "env EDITOR=cat quilt header -r %s" quilt-patch-name))
   (bury-buffer))
 
-;; FIXME: merge this with quilt-header?
 (defun quilt-edit-header (patch-name)
   "Edit the header of PATCH-NAME."
   (interactive
@@ -908,7 +889,6 @@ With prefix ARG, turn global quilt mode on if ARG is positive.  See
   ;; Clear the directory cache if quilt mode is being disabled.
   (when (not global-quilt-mode) (quilt-clear-cache)))
 
-;; The function that calls turn-on-quilt-mode in each buffer.
 (defun global-quilt-mode-enable-in-buffers ()
   "Enable `quilt-mode' in `global-quilt-mode-buffers'.
 Check each buffer listed in `global-quilt-mode-buffers' to see if quilt

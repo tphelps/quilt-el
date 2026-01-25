@@ -27,6 +27,10 @@
 (defvar quilt-header-mode-map (make-keymap))
 (define-key quilt-header-mode-map "\C-c\C-c" #'quilt-header-commit)
 
+(defvar quiltless-exclude-dirs
+  (list quilt-patches-directory quilt-patch-control-dir-name ".git")
+  "List of directories to exclude from read-only management.")
+
 (defvar quilt-mode-map
   (let ((keymap (make-sparse-keymap)))
     (define-key keymap "\C-c.+" #'quilt-next)
@@ -167,14 +171,20 @@ associated with QUILT-ROOT is applied."
   (when file-name
     (let* ((dir (file-truename (file-name-directory file-name)))
            (cached-dir (gethash dir quilt-dir-cache t)))
-      (if (not (eq cached-dir t)) cached-dir
-        (let ((quilt-dir
-               (if (file-accessible-directory-p
-                    (concat dir quilt-patch-control-dir-name))
-                   (file-truename dir)
-                 (let ((new-file-name (directory-file-name dir)))
-                   (when (not (string-equal file-name new-file-name))
-                     (quiltless-find-root new-file-name))))))
+      (if (not (eq cached-dir t))
+          cached-dir
+        (let* ((dir-file (directory-file-name dir))
+               (quilt-dir
+                (cond ((member (file-name-nondirectory dir-file)
+                               quiltless-exclude-dirs)
+                       nil)
+                      ((file-accessible-directory-p
+                        (concat dir quilt-patch-control-dir-name))
+                       (file-truename dir))
+                      (t
+                       (let ((new-file-name dir-file))
+                         (unless (string-equal file-name new-file-name)
+                           (quiltless-find-root new-file-name)))))))
           (puthash dir quilt-dir quilt-dir-cache)
           quilt-dir)))))
 
@@ -698,8 +708,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
     (unless (file-exists-p patch-file-name)
       (error "Patch does not yet exist: %s" patch-file-name))
     (find-file patch-file-name)
-    (message "Current buffer: %S" (current-buffer))
-    (setq buffer-read-only nil)))
+    (message "Current buffer: %S" (current-buffer))))
 
 (defun quilt-patches ()
   "Report the patches affecting the current buffer's file."

@@ -950,7 +950,7 @@ once the current command ends.  This function is usually invoked by
   "Display a cheat sheet for quilt minor mode commands."
   (interactive)
   (with-electric-help
-   (function (lambda () (insert quilt-help-text) nil))
+   (lambda () (insert quilt-help-text) nil)
    quilt-help-buffer))
 
 (provide 'quilt)

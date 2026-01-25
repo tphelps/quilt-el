@@ -280,12 +280,12 @@ files are also considered not to be under quilt management."
   (save-excursion
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
       (and quilt-root
-           (not (string-match "\\(~$\\|\\.rej$\\)" buffer-file-name))
-           (not (string-match (concat "^"
-                                      (quiltless-patches-path quilt-root)
-                                      buffer-file-name))
-           (not (string-match (concat "^" (quiltless-pc-dir quilt-root))
-                              buffer-file-name))))))
+           (not (string-suffix-p "~" buffer-file-name))
+           (not (string-suffix-p ".rej" buffer-file-name))
+           (not (string-prefix-p
+                 (quiltless-patches-path quilt-root) buffer-file-name))
+           (not (string-prefix-p
+                 (concat (quiltless-pc-dir quilt-root)) buffer-file-name))))))
 
 (defun quilt-cmd-ext (buffer-or-name dir &rest args)
   "Execute a quilt command using DIR as the current directory.

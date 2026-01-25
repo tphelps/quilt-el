@@ -893,7 +893,7 @@ With prefix ARG, turn global quilt mode on if ARG is positive.  See
         (add-hook 'find-file-hook
                   #'global-quilt-mode-check-buffers)
         (add-hook 'after-revert-hook
-                  #'global-quilt-mode-check-buffers)
+                  #'global-quilt-mode-check-later)
         (add-hook 'change-major-mode-hook
                   #'global-quilt-mode-check-later))
     (remove-hook 'after-change-major-mode-hook

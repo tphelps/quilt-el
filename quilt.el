@@ -1,6 +1,6 @@
 ;;; quilt.el --- a minor mode for working with files in quilt  -*- lexical-binding: t -*-
 ;;;
-;;; Copyright 2005  Matt Mackall <mpm@selenic.com>
+;;; Copyright 2005  Olivia Mackall <mpm@selenic.com>
 ;;;
 ;;; Satoru Takeuchi<nqm08501@nifty.com> took over this package
 ;;; from Matt Mackall.

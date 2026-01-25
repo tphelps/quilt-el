@@ -1,15 +1,18 @@
-;;; quilt.el v0.45.4 - a minor mode for working with files in quilt -*- lexical-binding: t -*-
-;;; http://stakeuchi.sakura.ne.jp/dev/quilt-el
+;;; quilt.el --- a minor mode for working with files in quilt  -*- lexical-binding: t -*-
 ;;;
 ;;; Copyright 2005  Matt Mackall <mpm@selenic.com>
 ;;;
 ;;; Satoru Takeuchi<nqm08501@nifty.com> took over this package
 ;;; from Matt Mackall.
 ;;;
+;;; Further changes were made by Ted Phelps <phelps@pobox.com>
+;;;
 ;;; This software may be used and distributed according to the terms
 ;;; of the GNU General Public License, incorporated herein by reference.
 ;;;
-;;; Usage: add (load "~/quilt.el") to your .emacs file
+;;; Package-Version: 0.50.0
+
+;;; Code:
 
 (defvar quilt-patches-directory (or (getenv "QUILT_PATCHES") "patches")
   "The name of the directory in which quilt patches live.")
@@ -953,3 +956,5 @@ once the current command ends.  This function is usually invoked by
    quilt-help-buffer))
 
 (provide 'quilt)
+
+;;; quilt.el ends here

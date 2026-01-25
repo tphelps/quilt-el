@@ -422,19 +422,15 @@ buffers."
 Return a copy of SORTED-LIST, a sorted list of strings, less any items
 that appear in SORTED-LIST-TO-REMOVE, also a sorted list of strings.
 Both lists should be sorted using STRING-LESSP."
-  (let ((reversed-result nil))
+  (let ((result nil))
     (dolist (item sorted-list)
-      ;; Strip off any items in the remove list which precede this.
       (while (and sorted-list-to-remove
                   (string-lessp (car sorted-list-to-remove) item))
-        (setq sorted-list-to-remove (cdr sorted-list-to-remove)))
-      ;; If the item in our list now precedes the head of list to
-      ;; remove, or if that list is etmpy, then include the item in
-      ;; the results set.
+        (pop sorted-list-to-remove))
       (when (or (null sorted-list-to-remove)
                 (string-lessp item (car sorted-list-to-remove)))
-        (setq reversed-result (cons item reversed-result))))
-    (reverse reversed-result)))
+        (push item result)))
+    (nreverse result)))
 
 (defun quilt-remove-dups (list-a list-b)
   "Return a copy of LIST-A excluding any items in LIST-B."

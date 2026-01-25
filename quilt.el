@@ -217,7 +217,8 @@ determine the quilt root.  Does not invoke quilt."
       (if (= (process-file
               "cat" nil t nil
               (concat (file-name-as-directory quilt-patch-control-dir-name)
-                      quilt-applied-patches-file-name)) 0)
+                      quilt-applied-patches-file-name))
+             0)
           (split-string (buffer-substring (point-min) (1- (point-max))))
         (error "Failed to read applied patches file: %s"
                (buffer-substring (point-min) (point-max)))))))
@@ -378,8 +379,8 @@ Prints PROMPT in the minibuffer and offers COMPLETION-LIST as options.
 If INITIAL-CONTENTS is non-nil then it is suggested as the default
 completion."
   (completing-read prompt
-                   (mapcar (lambda (option)
-                             (cons option nil)) completion-list)
+                   (mapcar (lambda (option) (cons option nil))
+                           completion-list)
                    nil t initial-contents))
 
 (defun quilt-update-unmodified-files (quilt-root file-list)

@@ -838,6 +838,8 @@ If prefix ARG is provided then increase verbosity."
   (let ((args (when arg '("-v"))))
     (apply 'quilt-cmd "series" args)))
 
+
+
 (define-minor-mode quilt-mode
   "Minor mode for work with quilt from Emacs.
 The mode provides a handful of keybindings to simplify working with
@@ -847,7 +849,8 @@ only unless they're in the current patch (or any applied patch) and
 reverting them if they're updated after a push or pop operation.  It
 also provides several mechanisms for displaying the contents of a patch,
 including ediff."
-  nil " Quilt" quilt-mode-map
+  :lighter " Quilt"
+  :keymap quilt-mode-map
   (quiltless-update-read-only))
 
 (defun turn-on-quilt-mode ()
@@ -882,6 +885,7 @@ cache and reset the editable state of all buffers."
 With prefix ARG, turn global quilt mode on if ARG is positive.  See
 `quilt-mode' for more information on the quilt minor mode."
   :global t
+  :group 'quilt
   (if global-quilt-mode
       (progn
         (add-hook 'after-change-major-mode-hook

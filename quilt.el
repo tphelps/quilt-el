@@ -226,38 +226,34 @@ determine the quilt root.  Does not invoke quilt."
         (error "Failed to read applied patches file: %s"
                (buffer-substring (point-min) (point-max)))))))
 
-(defun quiltless-editable-p ()
-  "Determine if the current buffer should be editable.
-Return t if the current buffer is visiting a file that is a member of
-an applied patch or, if `quilt-edit-top-only` is non-nil, the file is a
-member of the topmost applied patch."
-  (let ((quilt-root (quiltless-find-root buffer-file-name)))
-    (and quilt-root
-         (or (not (file-exists-p buffer-file-name))
-             (file-writable-p buffer-file-name))
-         (quiltless-any-applied-p quilt-root)
-         (let ((quilt-path
-                (quiltless-relative-path quilt-root buffer-file-name)))
-           (catch 'search
-             (dolist (dir
-                      (if quilt-edit-top-only
-                          (list (quiltless-top-patch quilt-root))
-                        (quiltless-applied-patches quilt-root)))
-               (when (file-exists-p (quiltless-pc-path quilt-root dir
-                                                       quilt-path))
-                 (throw 'search t)))
-             nil)))))
+(defun quiltless-editable-p (quilt-root file-name)
+  "Determine FILE-NAME should be editable.
+FILE-NAME is assumed to name file under QUILT-ROOT.  Return t if it's a
+member of an applied patch or, if `quilt-edit-top-only` is non-nil, a
+member of the topmost applied patch.  NIL otherwise."
+  (let ((quilt-path (quiltless-relative-path quilt-root file-name)))
+    (catch 'search
+      (dolist (dir
+               (if quilt-edit-top-only
+                   (when (quiltless-any-applied-p quilt-root)
+                     (list (quiltless-top-patch quilt-root)))
+                 (quiltless-applied-patches quilt-root)))
+        (when (file-exists-p (quiltless-pc-path quilt-root dir quilt-path))
+          (throw 'search t)))
+      nil)))
 
-(defun quiltless-update-read-only (&optional buffer)
+(defun quiltless-update-read-only (&optional buffer quilt-root)
   "Set the read-only status of a BUFFER.
 If BUFFER is not supplied then the current buffer is used."
   (save-excursion
     (when buffer (set-buffer buffer))
-    (when (quiltless-find-root buffer-file-name)
+    (unless quilt-root
+      (setq quilt-root (quiltless-find-root buffer-file-name)))
+    (when (and quilt-root buffer-file-name)
       (setq buffer-read-only
-            (or (and buffer-file-name (file-exists-p buffer-file-name)
+            (or (and (file-exists-p buffer-file-name)
                      (not (file-writable-p buffer-file-name)))
-                (and (not (quiltless-editable-p))))))))
+                (not (quiltless-editable-p quilt-root buffer-file-name)))))))
 
 
 
@@ -395,7 +391,7 @@ mode line annotation should be."
     (let ((buffer (get-file-buffer (concat quilt-root name))))
       (when (buffer-live-p buffer)
         (message "Updating read-only status of buffer %s" buffer)
-        (quiltless-update-read-only buffer)))))
+        (quiltless-update-read-only buffer quilt-root)))))
 
 (defun quilt-revert-buffer (buffer &optional quilt-root)
   "Maybe revert a quilt buffer.
@@ -411,7 +407,7 @@ modified and its quilt root is QUILT-ROOT, or QUILT-ROOT is nil."
                  (file-exists-p buffer-file-name))
         ;;(message "Reverting buffer %s" buffer)
         (revert-buffer t t))
-      (quiltless-update-read-only buffer))))
+      (quiltless-update-read-only buffer quilt-root))))
 
 (defun quilt-revert-files (quilt-root file-list)
   "Revert any buffer visiting a file in FILE-LIST.

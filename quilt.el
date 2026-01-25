@@ -550,6 +550,14 @@ just one."
   (interactive)
   (quilt-cmd "top"))
 
+(defun quilt-top-patch ()
+  "Invoke quilt top to obtain the topmost applied patch.
+Ordinarily this produces the same result as `quiltless-top-patch' but
+will differ if QUILT_PATCHES_PREFIX is configured.  This function is
+preferred when the top patch is suggested to the user as a completion."
+  (let ((s (quilt-cmd-to-string "top")))
+    (substring s 0 (1- (length s)))))
+
 (defun quilt-next ()
   "Display the name of the next patch in the series."
   (interactive)
@@ -772,7 +780,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
   "Display the header of PATCH-NAME."
   (interactive
    (list (quilt-complete-list "Header of patch: " (quilt-patch-list)
-                              (quiltless-top-patch))))
+                              (quilt-top-patch))))
   (unless (string-empty-p patch-name)
     (quilt-cmd-ext (format "*show-quilt-header: %s*" patch-name) nil
                    "header" patch-name)))
@@ -781,7 +789,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
   "Delete PATCH-NAME from the series file."
   (interactive
    (list (quilt-complete-list "Delete patch: " (quilt-patch-list)
-                              (quiltless-top-patch))))
+                              (quilt-top-patch))))
   (when (and (not (string-empty-p patch-name))
              (y-or-n-p (format "Really delete %s?" patch-name)))
     (let ((root (quilt-buffer-root)))
@@ -810,7 +818,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
   "Edit the header of PATCH-NAME."
   (interactive
    (list (quilt-complete-list "Edit header: " (quilt-patch-list)
-                              (quiltless-top-patch))))
+                              (quilt-top-patch))))
   (unless (string-empty-p patch-name)
     (let ((buffer (get-buffer-create
                    (format "*edit-quilt-header: %s*" patch-name))))

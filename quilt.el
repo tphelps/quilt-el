@@ -154,6 +154,14 @@ associated with QUILT-ROOT is applied."
       (error "File name %s is not in quilt-root %s" true-path quilt-root))
     (substring true-path rlen)))
 
+(defun quiltless-patches-path (quilt-root)
+  "Return the path to QUILT-ROOT's patches directory."
+  (file-name-as-directory (concat quilt-root quilt-patches-directory)))
+
+(defun quiltless-patch-path (quilt-root patch-name)
+  "Return the path to PATCH-NAME in QUILT-ROOT."
+  (concat (quiltless-patches-path quilt-root) patch-name))
+
 (defun quiltless-find-root (file-name)
   "Return the quilt root for FILE-NAME."
   (when file-name
@@ -273,8 +281,9 @@ files are also considered not to be under quilt management."
     (let ((quilt-root (quiltless-find-root buffer-file-name)))
       (and quilt-root
            (not (string-match "\\(~$\\|\\.rej$\\)" buffer-file-name))
-           (not (string-match (concat "^" quilt-root quilt-patches-directory)
-                              buffer-file-name))
+           (not (string-match (concat "^"
+                                      (quiltless-patches-path quilt-root)
+                                      buffer-file-name))
            (not (string-match (concat "^" (quiltless-pc-dir quilt-root))
                               buffer-file-name))))))
 
@@ -686,9 +695,7 @@ Prompts for PATCH-NAME: the name of the patch to create."
   "Edit the current quilt patch."
   (interactive)
   (let* ((root (quilt-buffer-root))
-         (patch-file-name
-          (format "%s%s/%s" root quilt-patches-directory
-                  (quiltless-top-patch))))
+         (patch-file-name (quiltless-patch-path root (quiltless-top-patch))))
     (quilt-save)
     (unless (file-exists-p patch-file-name)
       (error "Patch does not yet exist: %s" patch-file-name))
@@ -737,11 +744,11 @@ Prompts for PATCH-NAME: the name of the patch to create."
 (defun quilt-edit-series ()
   "Edit the patch series file."
   (interactive)
-  (let ((root (quilt-buffer-root)))
-    (let ((series-path (format "%s%s/series" root quilt-patches-directory)))
-      (unless (file-exists-p series-path)
-        (error "Patch series file not found: %s" series-path))
-      (find-file series-path))))
+  (let* ((root (quilt-buffer-root))
+         (series-path (quiltless-patch-path root "series")))
+    (unless (file-exists-p series-path)
+      (error "Patch series file not found: %s" series-path))
+    (find-file series-path)))
 
 (defun quilt-rename (new-patch-name)
   "Rename the topmost quilt patch to NEW-PATCH-NAME."

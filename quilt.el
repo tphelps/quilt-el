@@ -329,13 +329,13 @@ ARGS is a list of command-line arguments to pass quilt."
   "Execute a quilt command and return the output as a string.
 Invokes quilt, passing ARGS as parameters, in the current buffer's quilt
 root."
-  (let ((dir default-directory))
+  (let ((quilt-root (quiltless-find-root default-directory)))
     (with-current-buffer (get-buffer-create " *quilt-output*")
-      (and dir (cd dir))
+      (when quilt-root (cd quilt-root))
       (erase-buffer)
       (if (= (apply 'process-file "quilt" nil t nil args) 0)
           (buffer-substring (point-min) (point-max))
-        (error "quilt %s failed: %s" (car args)
+        (error "Command quilt %s failed: %s" (car args)
                (buffer-substring (point-min) (point-max)))))))
 
 (defun quilt-cmd-to-list (&rest args)
@@ -372,25 +372,25 @@ completion."
                              (cons option nil)) completion-list)
                    nil t initial-contents))
 
-(defun quilt-update-unmodified-files (qdir file-list)
+(defun quilt-update-unmodified-files (quilt-root file-list)
   "Update a list of quilt files.
 Traverses each file in FILE-LIST, each of which is assumed to have a
-path relative to QDIR, and determines what its writable status and
+path relative to QUILT-ROOT, and determines what its writable status and
 mode line annotation should be."
   (dolist (name file-list)
-    (let ((buffer (get-file-buffer (concat qdir name))))
+    (let ((buffer (get-file-buffer (concat quilt-root name))))
       (when (buffer-live-p buffer)
         (message "Updating read-only status of buffer %s" buffer)
         (quiltless-update-read-only buffer)))))
 
-(defun quilt-revert-buffer (buffer &optional root)
+(defun quilt-revert-buffer (buffer &optional quilt-root)
   "Maybe revert a quilt buffer.
 Reverts BUFFER if it is visiting a file managed by quilt, is not locally
-modified and its quilt root is ROOT, or ROOT is nil."
+modified and its quilt root is QUILT-ROOT, or QUILT-ROOT is nil."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
-      (when (and (or (not root)
-                     (string-equal root
+      (when (and (or (null quilt-root)
+                     (string-equal quilt-root
                                    (quiltless-find-root buffer-file-name)))
                  (quilt-buffer-p)
                  (not (buffer-modified-p))
@@ -399,17 +399,17 @@ modified and its quilt root is ROOT, or ROOT is nil."
         (revert-buffer t t))
       (quiltless-update-read-only buffer))))
 
-(defun quilt-revert-files (root file-list)
+(defun quilt-revert-files (quilt-root file-list)
   "Revert any buffer visiting a file in FILE-LIST.
-Each file in FILE-LIST is should be a path relative to ROOT."
+Each file in FILE-LIST is should be a path relative to QUILT-ROOT."
   (dolist (name file-list)
-    (let ((buffer (get-file-buffer (concat root name))))
-      (if buffer (quilt-revert-buffer buffer)))))
+    (let ((buffer (get-file-buffer (concat quilt-root name))))
+      (when buffer (quilt-revert-buffer buffer)))))
 
-(defun quilt-revert-buffers-for-root (root)
-  "Revert all buffers under ROOT."
+(defun quilt-revert-buffers-for-root (quilt-root)
+  "Revert all buffers under QUILT-ROOT."
   (dolist (buffer (buffer-list))
-    (quilt-revert-buffer buffer root)))
+    (quilt-revert-buffer buffer quilt-root)))
 
 (defun quilt-revert-all-buffers ()
   "Revert all unmodified buffers under quilt control.
@@ -447,15 +447,17 @@ ARGS is a list of additional command-line parameters to pass to quilt.
 If CHECK-ALL is non-nil then all files in all patches at the end of the
 push operation are reverted.  Otherwise only files in the new topmost
 patch are reverted."
-  (let* ((root (quilt-buffer-root))
-        (old-files (and (quiltless-any-applied-p root) (quilt-file-list))))
+  (let* ((quilt-root (quilt-buffer-root))
+         (old-files (and (quiltless-any-applied-p quilt-root)
+                         (quilt-file-list))))
     (quilt-save)
     (apply #'quilt-cmd "push" args)
-    (let ((new-files (and (quiltless-any-applied-p root)
+    (let ((new-files (and (quiltless-any-applied-p quilt-root)
                           (quilt-file-list check-all))))
-    (quilt-revert-files root new-files)
-    (quilt-update-unmodified-files
-     root (quilt-remove-dups old-files new-files)))))
+      (quilt-revert-files quilt-root new-files)
+      (quilt-update-unmodified-files quilt-root
+                                     (quilt-remove-dups old-files
+                                                        new-files)))))
 
 (defun quilt-push (&optional arg)
   "Push the next quilt patch.

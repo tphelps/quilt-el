@@ -451,17 +451,19 @@ Both lists should be sorted using STRING-LESSP."
   (quilt-remove-sorted-dups (sort list-a #'string-lessp)
                             (sort list-b #'string-lessp)))
 
-(defun quilt-do-push (args check-all)
+(defun quilt-do-push (args check-all &optional buffer-name)
   "Invoke quilt push.
 ARGS is a list of additional command-line parameters to pass to quilt.
 If CHECK-ALL is non-nil then all files in all patches at the end of the
 push operation are reverted.  Otherwise only files in the new topmost
 patch are reverted."
+  (unless buffer-name
+    (setq buffer-name "*quilt*"))
   (let* ((quilt-root (quilt-buffer-root))
          (old-files (and (quiltless-any-applied-p quilt-root)
                          (quilt-file-list))))
     (quilt-save)
-    (apply #'quilt-cmd "push" args)
+    (apply #'quilt-cmd-ext buffer-name nil "push" args)
     (let ((new-files (and (quiltless-any-applied-p quilt-root)
                           (quilt-file-list check-all))))
       (quilt-revert-files quilt-root new-files)
@@ -485,7 +487,7 @@ is non-nil then force-push that many patches."
   (interactive "p")
   (let ((args (cons "-f" (unless (or (null arg) (= arg 1))
                            (list (number-to-string arg))))))
-    (quilt-do-push args args)))
+    (quilt-do-push args args "*quilt-push-output*")))
 
 (defun quilt-push-all ()
   "Push all remaining patches."
